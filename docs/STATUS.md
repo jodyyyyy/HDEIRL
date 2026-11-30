@@ -4,6 +4,11 @@
 `main` 分支。新对话先看本页、`AGENTS.md` 和研究任务书。相同主机上可以
 直接使用原工作区，跨主机可重新克隆代码和冻结的实验协议。
 
+**第二轮入口** 为 `hdeirl.feedback_loop`。当前工作转向整体策略、均值学习与
+结构化探索之间的可区分贡献。新对话先读本机 `runs/policy-feedback-v2/state.json`，
+其中有已完成阶段、证据路径、当前阶段与下一步选择。同一条启动命令可接续。
+[分支条件、运行指令与冻结协议](../experiments/feedback.md)
+
 - **实验代码版本** `389df0bd37d930a489ec06ea04b3cf6f807bf1e7`。
 - **固定上游** `jodyyyyy/NetCC-RL@97e1392baf658f6493ceb062458a64399b417708`。
   本项目仅读取这一版本。工作区内的检出位置为 `.cache/NetCC-RL`。
