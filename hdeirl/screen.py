@@ -16,24 +16,30 @@ from . import runtime as rt
 
 
 PROTOCOL = rt.ROOT / "experiments/screen.json"
-METHODS = ("independent", "pairs", "phase", "qflow")
+METHODS = ("independent", "pairs", "phase", "qflow", "feedback_shared", "feedback_iid")
 EPISODE = 150
 
 
 def read_protocol(path):
     spec = json.loads(Path(path).read_text())
-    if spec["arm"] != "E8" or any(spec[k] <= 0 or spec[k] % EPISODE
-                                   for k in ("steps", "eval_every", "checkpoint_every")):
-        raise ValueError("Use E8 and positive whole-episode evaluation/checkpoint budgets")
-    if not (EPISODE <= spec["warmup"] < spec["steps"] and spec["eval_every"] <= spec["steps"]
+    if spec["arm"] not in ("E8", "E0") or any(spec[k] <= 0 or spec[k] % EPISODE
+                                              for k in ("steps", "checkpoint_every")):
+        raise ValueError("Use E8 or E0 and positive whole-episode training/checkpoint budgets")
+    if not (EPISODE <= spec["warmup"] < spec["steps"] and 0 < spec["eval_every"] <= spec["steps"]
             and spec["batch_size"] > 0 and spec["eval_episodes"] > 0 and spec["time_limit_seconds"] > 0):
         raise ValueError("Invalid training or evaluation budget")
     if (not spec["methods"] or not set(spec["methods"]) <= set(METHODS) or not spec["seeds"]
             or any(len(set(spec[k])) != len(spec[k]) for k in ("methods", "seeds"))):
         raise ValueError("Use a finite list of distinct methods and seeds")
-    tr = spec["transport"]
-    if min(tr[k] for k in ("gradient_steps", "euler_steps", "every_updates", "batch", "step_size")) <= 0:
-        raise ValueError("Invalid transport configuration")
+    if "qflow" in spec["methods"]:
+        tr = spec["transport"]
+        if min(tr[k] for k in ("gradient_steps", "euler_steps", "every_updates", "batch", "step_size")) <= 0:
+            raise ValueError("Invalid transport configuration")
+    if any(m.startswith("feedback_") for m in spec["methods"]):
+        fb = spec["feedback"]
+        if not (0 < 2 * fb["pairs"] * EPISODE <= spec["warmup"] and fb["perturbation"] > 0
+                and 0 < fb["residual_fraction"] <= 1):
+            raise ValueError("Feedback calibration must fit inside the warmup budget")
     return spec
 
 
@@ -116,7 +122,7 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                 f"warmup_steps={spec['warmup']}", f"batch_size={spec['batch_size']}",
                 f"eval_episodes={spec['eval_episodes']}", f"eval_seed={spec['eval_seed']}",
                 "compile=false", "learner_cuda_graphs=false", "torch_threads=1"]
-    cfg = load_config(rt.CONFIG, settings)
+    cfg = load_config(rt.CONFIG.with_name(f"{spec['arm']}.yaml"), settings)
     set_seed(seed, 1)
     torch.use_deterministic_algorithms(True)
     manifest = rt.provenance(config, hardware, [sys.executable, "-m", "hdeirl.screen", *sys.argv[1:]])
@@ -130,8 +136,15 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
         if cfg.episode_length != EPISODE or cfg.utd_ratio != 1 or cfg.initial_updates != 0:
             raise ValueError("The runner requires the pinned episode and update cadence")
         agent = TransportAgent(cfg, spec["transport"]) if method == "qflow" else NetCCAgent(cfg)
+        calibration = None
         if method in ("pairs", "phase"):
             attach_noise(agent, method)
+        if method.startswith("feedback_"):
+            from .feedback import GainSearch, PhaseFeature, attach_feedback
+            fb = spec["feedback"]
+            attach_feedback(agent, fb)
+            calibration = GainSearch(fb, method.removeprefix("feedback_"), seed,
+                                     PhaseFeature.from_config(cfg, fb["feature"]))
         buffer = Buffer(cfg)
         episodes, evaluations, collection = [], [], []
         step = updates = 0
@@ -148,6 +161,8 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             manifest = original
             manifest.setdefault("resumes", []).append(rt.now())
             restore_training(agent, saved["training"])
+            if calibration is not None:
+                calibration.load_state_dict(saved["calibration"])
             episodes, evaluations, collection = saved["episodes"], saved["evaluations"], saved["collection"]
             for rows in episodes:
                 buffer.add(rows)
@@ -162,6 +177,8 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
         if device != "cpu":
             torch.cuda.reset_peak_memory_stats()
         start = perf_counter()
+        eval_steps = set(spec.get("evaluation_steps", range(spec["eval_every"], spec["steps"] + 1, spec["eval_every"])))
+        eval_steps.add(spec["steps"])
 
         def wall():
             if device != "cpu":
@@ -179,11 +196,17 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             if not evaluations:
                 assess()
             while step < spec["steps"]:
-                obs = env.reset(seed=seed if step == 0 else None)
+                episode_index = step // EPISODE
+                calibrating = calibration is not None and episode_index < 2 * calibration.spec["pairs"]
+                reset_seed = calibration.begin(episode_index) if calibrating else (seed if step == 0 else None)
+                obs = env.reset(seed=reset_seed)
                 rows = [record(obs, action_dim=cfg.action_dim)]
                 order, saturated, reached, total = [], 0, False, 0.0
                 for i in range(EPISODE):
-                    act = env.rand_act() if step < spec["warmup"] else agent.act(obs)
+                    if calibrating:
+                        act = calibration.act(obs, i)
+                    else:
+                        act = env.rand_act() if step < spec["warmup"] else agent.act(obs)
                     obs, reward, done, info = env.step(act)
                     step += 1
                     rows.append(record(obs, act, reward, info["terminated"], action_dim=cfg.action_dim))
@@ -202,15 +225,22 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                         if not torch.stack([v.reshape(()) for v in metrics.values()]).isfinite().all():
                             raise FloatingPointError("Nonfinite learner metric")
                         updates += 1
+                    if not done and step in eval_steps:
+                        assess()
+                if calibrating:
+                    calibration.finish(episode_index, total)
+                    agent.model._pi.feedback_gain.fill_(calibration.gain)
                 collection.append(dict(step=step, episode_return=total, mean_order=float(np.mean(order)),
                                        order_min=min(order), order_max=max(order), reached_sync=reached,
                                        saturation=saturated / (EPISODE * cfg.action_dim)))
-                if step % spec["eval_every"] == 0 or step == spec["steps"]:
+                if step in eval_steps:
                     assess()
                 if step % spec["checkpoint_every"] == 0 or step in (stop_after, spec["steps"]):
                     state = dict(identity=identity, step=step, updates=updates, elapsed=wall(),
                                  training=training_state(agent), episodes=episodes, collection=collection,
                                  evaluations=evaluations, rng=capture_rng(env, agent, torch, np))
+                    if calibration is not None:
+                        state["calibration"] = calibration.state_dict()
                     tmp = checkpoint.with_suffix(".tmp")
                     torch.save(state, tmp)
                     os.replace(tmp, checkpoint)
@@ -228,6 +258,8 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                            peak_cuda_bytes=torch.cuda.max_memory_allocated() if device != "cpu" else 0,
                            peak_host_rss_KiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                            evaluations=evaluations, collection=collection)
+            if calibration is not None:
+                summary["calibration"] = calibration.state_dict()
             rt.write_json(out / "summary.json", summary)
             manifest.update(status="succeeded", ended=rt.now(), step=step)
         except BaseException as exc:
