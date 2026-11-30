@@ -1,0 +1,18 @@
+{
+  "name": "kuramoto-frozen-policy-transfer-v1",
+  "source": "runs/phase-reference-v1",
+  "policy_training_seed": 320,
+  "original_physics_seed": 111111,
+  "original_eval_seed": 281000,
+  "original_episodes": 128,
+  "physics_seeds": [43111, 43112, 43113, 43114, 43115, 43116, 43117, 43118],
+  "transfer_eval_seed": 291000,
+  "episodes_per_system": 16,
+  "archive_eval_seed": 202600,
+  "archive_episodes": 20,
+  "min_difference": 1.0,
+  "min_physics_wins": 6,
+  "bootstrap_seed": 32288,
+  "bootstrap_replicates": 10000,
+  "max_stage_attempts": 3
+}

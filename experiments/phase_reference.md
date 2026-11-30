@@ -34,3 +34,25 @@ python -m hdeirl.phase_reference --out runs/phase-reference-v1
 The runner loads `runs/policy-feedback-v2/pilot/evidence.json` and the pinned
 upstream simulator. The same locked stage ledger as the E8 feedback loop
 supports recovery. A failed shortlist or failed holdout terminates the round.
+
+## Frozen-policy transfer
+
+After promotion, freeze the first protocol training seed (320) for both the
+selected and all-node policies. Each fixed controller costs 1,800 training
+steps. The transfer experiment has no updates. It draws eight new physical
+systems using the upstream ER graph, natural-frequency and grounded-Laplacian
+actuator selector, using 16 matched fresh resets per system. Check the hashes
+of the graph/physics and driver masks. Require positive mean differences in
+at least six systems and a lower crossed 95% bound above one return point.
+Then evaluate both frozen policies on 128 new resets of the original system.
+Compare the selected policy with the upstream E8 and E0 million-step archive
+on its exact 20 reset IDs. Those last intervals measure episode variation for
+one checkpoint per method. They cannot estimate neural training-seed variation.
+
+```bash
+python -m hdeirl.phase_transfer --out runs/phase-transfer-v1
+```
+
+The generated `policy.json` is directly usable with
+`hdeirl.phase_transfer.evaluate_policy(env, cfg, policy, reset_seeds)`.
+Its observation-only rule uses the ordered actuator mask for the current system.
