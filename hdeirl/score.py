@@ -19,7 +19,7 @@ def paired(values):
         return dict(differences=values, mean=delta, wins=sum(v > 0 for v in values),
                     sd=None, ci95=None, sign_flip_p=None)
     sd = stdev(values)
-    width = t.ppf(.975, n - 1) * sd / math.sqrt(n)
+    width = float(t.ppf(.975, n - 1)) * sd / math.sqrt(n)
     p = None
     if n <= 16:
         observed = abs(sum(values))

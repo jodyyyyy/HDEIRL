@@ -1,6 +1,13 @@
 from hdeirl import runtime as rt, score
 
 
+def test_negative_interval_decision_can_be_persisted(tmp_path):
+    estimate = score.paired([-2., -3., -1.])
+    gate = estimate["ci95"][0] > 0 and estimate["wins"] >= 2
+    rt.write_json(tmp_path / "evidence.json", {"gate": gate, "effect": estimate})
+    assert score.read(tmp_path / "evidence.json")["gate"] is False
+
+
 def test_wall_comparison_uses_only_completed_evaluations(tmp_path):
     methods = ["independent", "pairs"]
     spec = dict(name="clock-test", methods=methods, seeds=[0, 1], steps=600, warmup=150)

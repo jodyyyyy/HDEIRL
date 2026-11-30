@@ -31,7 +31,12 @@ def neural_stage(stage, inputs, spec, directory, gpus):
 
     setting = neural_protocol(stage, inputs, spec)
     root = directory / "queue"
-    queue.run(root, setting, gpus or [None], (root / "queue.json").exists())
+    state_path = root / "queue.json"
+    saved = queue.read(state_path) if state_path.exists() else None
+    if saved is None or saved["status"] != "succeeded":
+        queue.run(root, setting, gpus or [None], saved is not None)
+    elif saved["protocol_sha256"] != rt.digest(setting):
+        raise ValueError("Completed queue differs from the confirmation protocol")
     score = summarize(root)
     rt.write_json(root / "scoreboard.json", score)
     jobs = queue.read(root / "queue.json")["jobs"]
