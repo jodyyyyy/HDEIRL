@@ -60,9 +60,28 @@ def restore_rng(state, env, agent, torch, np):
     raw.action_space.np_random.bit_generator.state = state["actions"]
 
 
+def optimizer_snapshot(optimizer, module):
+    names = {id(p): name for name, p in module.named_parameters()}
+    groups = [[names[id(p)] for p in group["params"]] for group in optimizer.param_groups]
+    return {"state": optimizer.state_dict(), "names": groups}
+
+
+def restore_optimizer(optimizer, module, snapshot):
+    params = dict(module.named_parameters())
+    groups = snapshot["names"]
+    if len(groups) != len(optimizer.param_groups):
+        raise ValueError("Checkpoint optimizer group count differs")
+    for group, names in zip(optimizer.param_groups, groups):
+        ordered = [params[name] for name in names]
+        if set(map(id, ordered)) != set(map(id, group["params"])):
+            raise ValueError("Checkpoint optimizer membership differs")
+        group["params"] = ordered
+    optimizer.load_state_dict(snapshot["state"])
+
+
 def training_state(agent):
-    state = dict(model=agent.model.state_dict(), optimizer=agent.optim.state_dict(),
-                 actor_optimizer=agent.pi_optim.state_dict(), scale=agent.scale.state_dict())
+    state = dict(model=agent.model.state_dict(), optimizer=optimizer_snapshot(agent.optim, agent.model),
+                 actor_optimizer=optimizer_snapshot(agent.pi_optim, agent.model), scale=agent.scale.state_dict())
     if hasattr(agent, "field"):
         state.update(field=agent.field.state_dict(), field_optimizer=agent.field_optim.state_dict(),
                      gradient_updates=agent.gradient_updates)
@@ -71,8 +90,8 @@ def training_state(agent):
 
 def restore_training(agent, state):
     agent.model.load_state_dict(state["model"])
-    agent.optim.load_state_dict(state["optimizer"])
-    agent.pi_optim.load_state_dict(state["actor_optimizer"])
+    restore_optimizer(agent.optim, agent.model, state["optimizer"])
+    restore_optimizer(agent.pi_optim, agent.model, state["actor_optimizer"])
     agent.scale.load_state_dict(state["scale"])
     if hasattr(agent, "field"):
         agent.field.load_state_dict(state["field"])
@@ -101,6 +120,7 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
     set_seed(seed, 1)
     torch.use_deterministic_algorithms(True)
     manifest = rt.provenance(config, hardware, [sys.executable, "-m", "hdeirl.screen", *sys.argv[1:]])
+    manifest["python_hash_seed"] = os.environ.get("PYTHONHASHSEED")
     # Same software and device class are required for exact continuation.
     identity = rt.digest(dict(config=config, netcc=rt.REVISION, code=manifest["hdeirl_commit"],
                               torch=torch.__version__, cuda=torch.version.cuda, device=device,
@@ -244,4 +264,8 @@ def main():
 
 
 if __name__ == "__main__":
+    # TensorDict's ensemble parameter traversal also affects floating-point reductions.
+    if os.environ.get("PYTHONHASHSEED") != "0":
+        os.execve(sys.executable, [sys.executable, "-m", "hdeirl.screen", *sys.argv[1:]],
+                  dict(os.environ, PYTHONHASHSEED="0"))
     main()

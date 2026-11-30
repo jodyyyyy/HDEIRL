@@ -4,7 +4,6 @@ import argparse
 import hashlib
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
 
@@ -28,7 +27,7 @@ def main():
                                   steps=152, warmup=150, batch_size=8), hardware, [train, evaluate])
         info.update(status="running", directory=str(out))
         rt.write_json(out / "manifest.json", info)
-        env = dict(os.environ, OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1")
+        env = dict(os.environ, OMP_NUM_THREADS="1", PYTHONDONTWRITEBYTECODE="1", PYTHONHASHSEED="0")
         try:
             for name, argv in [("train", train), ("evaluate", evaluate)]:
                 with (out / f"{name}.log").open("x") as log:
