@@ -1,0 +1,9 @@
+{
+  "name": "kuramoto-frozen-gain-ablation-v1",
+  "frozen_source": "runs/phase-transfer-v1/freeze/evidence.json",
+  "original_physics_seed": 111111,
+  "fixed_gain": 1.0,
+  "eval_seed": 301000,
+  "eval_episodes": 64,
+  "max_stage_attempts": 2
+}

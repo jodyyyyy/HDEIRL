@@ -56,3 +56,13 @@ python -m hdeirl.phase_transfer --out runs/phase-transfer-v1
 The generated `policy.json` is directly usable with
 `hdeirl.phase_transfer.evaluate_policy(env, cfg, policy, reset_seeds)`.
 Its observation-only rule uses the ordered actuator mask for the current system.
+
+A separate attribution study freezes both selected policies, then replaces the
+learned gain by 1 independently in each reference group. The four policies use
+identical innovations and 64 further evaluation resets, with no training or
+model selection. Contrasts describe these fixed policies on the original
+physical system. The previously frozen evaluation protocols remain reproducible.
+
+```bash
+python -m hdeirl.phase_gain_check --out runs/phase-gain-check-v1
+```

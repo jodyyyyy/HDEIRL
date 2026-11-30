@@ -52,3 +52,21 @@ one historical million-step curve describe their own evaluation conditions.
 The phase features use the task's rotational symmetry. The neighbor feature
 also uses the frozen graph. A conclusion on these features is specific to the
 Kuramoto simulator.
+
+## Exact restoration check
+
+`feedback_resume_check.json` freezes the small restoration protocol. Use an
+idle authorized GPU or omit `--gpu` on every invocation to test CPU. Run the
+same seed to completion once, then pause a second trajectory mid-calibration
+and again after the first Adam update. The verifier compares learned weights,
+optimizers, replay, calibration history, RNG streams and evaluation actions'
+returns. Active wall times depend on the execution and are omitted.
+
+```bash
+screen=(python -m hdeirl.screen --protocol experiments/feedback_resume_check.json --seed 42 --method feedback_shared --gpu 1)
+"${screen[@]}" --out runs/restore-example/continuous
+"${screen[@]}" --out runs/restore-example/resumed --stop-after 150
+"${screen[@]}" --out runs/restore-example/resumed --resume --stop-after 300
+"${screen[@]}" --out runs/restore-example/resumed --resume
+python -m hdeirl.verify runs/restore-example/continuous runs/restore-example/resumed
+```
