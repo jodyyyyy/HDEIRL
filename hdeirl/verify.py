@@ -31,6 +31,8 @@ def compare(uninterrupted, resumed):
             for p in (uninterrupted, resumed)]
     for key in ("identity", "step", "updates", "training", "rng", "episodes", "collection"):
         exact(a[key], b[key], key)
+    if "calibration" in a or "calibration" in b:
+        exact(a["calibration"], b["calibration"], "calibration")
     for state in (a, b):
         for row in state["evaluations"]:
             row.pop("elapsed")

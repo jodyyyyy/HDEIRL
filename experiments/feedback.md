@@ -7,7 +7,7 @@ and decision before dispatching another stage. The ledger is local because it
 contains research measurements.
 
 ```bash
-python -m hdeirl.feedback_loop --out runs/policy-feedback-v2 --gpus 1 2
+python -m hdeirl.feedback_loop --out runs/policy-feedback-v2 --gpus 0 1 2
 ```
 
 On the same host this command continues at the recorded stage. Inspect

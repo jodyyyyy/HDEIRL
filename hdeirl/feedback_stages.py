@@ -17,27 +17,31 @@ def trial(directory, key, settings, callback):
     directory = directory / key
     directory.mkdir(exist_ok=True)
     path = directory / "result.json"
+    manifest_path = directory / "manifest.json"
     if path.exists():
         saved = json.loads(path.read_text())
         if saved["config_sha256"] != rt.digest(settings):
             raise ValueError(f"Trial settings differ for {directory}")
+        if "completion" in saved:
+            manifest = json.loads(manifest_path.read_text())
+            if manifest["status"] != "succeeded":
+                rt.write_json(manifest_path, {**manifest, **saved["completion"]})
         return saved["result"]
     info = rt.provenance(settings, {"device": "cpu", "threads": 1},
                          ["hdeirl.feedback_loop", "--out", str(directory.parent.parent)])
     info.update(status="running", directory=str(directory))
-    rt.write_json(directory / "manifest.json", info)
+    rt.write_json(manifest_path, info)
     started = perf_counter()
     try:
         result = callback()
-        rt.write_json(path, dict(config_sha256=info["config_sha256"], result=result))
-        info["status"] = "succeeded"
-        return result
+        completion = dict(status="succeeded", ended=rt.now(), wall_seconds=perf_counter() - started)
+        rt.write_json(path, dict(config_sha256=info["config_sha256"], result=result, completion=completion))
     except BaseException as exc:
-        info.update(status="failed", error=repr(exc))
+        info.update(status="failed", error=repr(exc), ended=rt.now(), wall_seconds=perf_counter() - started)
+        rt.write_json(manifest_path, info)
         raise
-    finally:
-        info.update(ended=rt.now(), wall_seconds=perf_counter() - started)
-        rt.write_json(directory / "manifest.json", info)
+    rt.write_json(manifest_path, {**info, **completion})
+    return result
 
 
 def cpu_config(seed=0):
