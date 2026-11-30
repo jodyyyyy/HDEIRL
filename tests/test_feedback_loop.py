@@ -1,5 +1,3 @@
-import json
-
 import pytest
 
 from hdeirl.feedback_loop import PROTOCOL, decide, read, run
