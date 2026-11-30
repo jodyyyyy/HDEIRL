@@ -64,7 +64,7 @@ def decide(stage, result, inputs, spec):
     raise ValueError(f"Unknown feedback stage {stage}")
 
 
-def run(root, spec, backend, *, through=None):
+def run(root, spec, backend, *, through=None, first_stage="audit", transition=decide):
     root.mkdir(parents=True, exist_ok=True)
     state_file = root / "state.json"
     with (root / ".loop.lock").open("a") as lock:
@@ -77,7 +77,7 @@ def run(root, spec, backend, *, through=None):
             if (root / "protocol.json").exists() and read(root / "protocol.json") != spec:
                 raise ValueError("Existing protocol differs")
             rt.write_json(root / "protocol.json", spec)
-            state = dict(protocol_hash=rt.digest(spec), created=rt.now(), stage="audit", inputs={},
+            state = dict(protocol_hash=rt.digest(spec), created=rt.now(), stage=first_stage, inputs={},
                          status="ready", history=[], attempts={})
             rt.write_json(state_file, state)
         while state["stage"] != "done":
@@ -106,7 +106,7 @@ def run(root, spec, backend, *, through=None):
             envelope = read(result_path)
             if (envelope["stage"], envelope["inputs"], envelope["spec_hash"]) != (stage, inputs, rt.digest(spec)):
                 raise ValueError("Saved stage evidence differs from the active research question")
-            next_stage, next_inputs, reason = decide(stage, envelope["result"], inputs, spec)
+            next_stage, next_inputs, reason = transition(stage, envelope["result"], inputs, spec)
             state["attempts"][stage][-1]["end"] = envelope["completed"]
             decision = dict(stage=stage, inputs=inputs, next=next_stage, next_inputs=next_inputs,
                             reason=reason, evidence=str(result_path.relative_to(root)), code=envelope["code"])

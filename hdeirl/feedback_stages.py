@@ -13,7 +13,7 @@ from .feedback import GainSearch, PhaseFeature
 from .score import paired
 
 
-def trial(directory, key, settings, callback):
+def trial(directory, key, settings, callback, *, module="hdeirl.feedback_loop"):
     directory = directory / key
     directory.mkdir(exist_ok=True)
     path = directory / "result.json"
@@ -28,7 +28,7 @@ def trial(directory, key, settings, callback):
                 rt.write_json(manifest_path, {**manifest, **saved["completion"]})
         return saved["result"]
     info = rt.provenance(settings, {"device": "cpu", "threads": 1},
-                         ["hdeirl.feedback_loop", "--out", str(directory.parent.parent)])
+                         ["python", "-m", module, "--out", str(directory.parent.parent)])
     info.update(status="running", directory=str(directory))
     rt.write_json(manifest_path, info)
     started = perf_counter()
