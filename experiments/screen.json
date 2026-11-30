@@ -1,0 +1,15 @@
+{
+  "name": "kuramoto-e8-screen-v1",
+  "arm": "E8",
+  "steps": 600,
+  "warmup": 150,
+  "batch_size": 32,
+  "eval_every": 150,
+  "eval_episodes": 3,
+  "eval_seed": 202600,
+  "checkpoint_every": 300,
+  "seeds": [0, 1, 2, 3, 4, 5],
+  "methods": ["independent", "pairs", "phase", "qflow"],
+  "time_limit_seconds": 480,
+  "transport": {"gradient_steps": 20, "step_size": 0.01, "euler_steps": 20, "every_updates": 8, "batch": 8}
+}
