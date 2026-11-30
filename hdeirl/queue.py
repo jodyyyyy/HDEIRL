@@ -98,6 +98,8 @@ def run(root, spec, devices, resume):
             with ThreadPoolExecutor(max_workers=len(devices)) as pool:
                 pending = [j for j in state["jobs"] if j["status"] != "succeeded"]
                 while pending:
+                    if rt.command("git", "rev-parse", "HEAD") != state["code"]:
+                        raise RuntimeError("Source revision changed during the queue")
                     wave = []
                     for job in pending:
                         if job["seed"] != pending[0]["seed"] or any(j["gpu"] == job["gpu"] for j in wave):

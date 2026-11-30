@@ -53,9 +53,10 @@ class PhaseNoise(nn.Module):
 
 def nearest_pairs(adjacency, drivers):
     """Greedily match actuators by graph distance, tie-breaking in driver order."""
+    import numpy as np
     from scipy.sparse.csgraph import shortest_path
 
-    distance = shortest_path(adjacency, directed=False, unweighted=True)
+    distance = shortest_path(np.asarray(adjacency), directed=False, unweighted=True)
     remaining = set(range(len(drivers)))
     order = []
     for _, i, j in sorted((distance[drivers[i], drivers[j]], i, j)

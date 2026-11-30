@@ -1,0 +1,95 @@
+# Reproducing the Kuramoto E8 screen
+
+Use Python 3.10 and the direct dependency versions in the pinned NetCC-RL
+`constraints.txt`. The measured local environment uses PyTorch 2.4.0 with CUDA
+12.1. On this host the prepared interpreter is available in the sibling
+`.venv-exp000-gpu/bin/python` environment. Set up a checkout from the HDEIRL root.
+
+```bash
+git clone https://github.com/jodyyyyy/NetCC-RL.git .cache/NetCC-RL
+git -C .cache/NetCC-RL checkout --detach 97e1392baf658f6493ceb062458a64399b417708
+# In an isolated environment with an appropriate PyTorch 2.4.0 installation
+python -m pip install -c .cache/NetCC-RL/constraints.txt './.cache/NetCC-RL[test]'
+CUDA_VISIBLE_DEVICES='' PYTHONHASHSEED=0 OMP_NUM_THREADS=1 python -m pytest -q
+python -m hdeirl.baseline --gpu 0 --seed 0
+```
+
+The upstream smoke command trains for 152 transitions and independently reloads
+its final weights. The HDEIRL screen uses the serial E8 collector, eager FP32,
+H=3, UTD=1, 150 warmup transitions and minibatches of 32. The formal E8 profile
+uses 5,000 warmup transitions, minibatches of 512 and compiled CUDA execution.
+The shorter profile tests the exploration mechanism at a different budget.
+
+## Prespecified pilot
+
+`screen.json` freezes six training seeds (0–5), four arms, 600 transitions and
+451 learner updates per run. All arms see the same three stochastic evaluation
+seeds (202600–202602) at steps 0, 150, 300, 450 and 600. Each return sums the
+original synchronization reward and control cost over a full episode. The
+training seed is the statistical unit. Evaluation episodes share one trained
+model, so they are averaged within seed.
+
+- **Equal transitions.** Compare final mean evaluation return at step 600
+  against independent noise, pairing by training seed.
+- **Equal wall time.** Within each seed take the smallest final evaluation
+  completion time across all four arms. For each arm use its most recent fully
+  completed evaluation by that deadline. Report the actual steps selected.
+  The active clock includes collection, updates, evaluations and preceding
+  checkpoint writes. Process startup and the final checkpoint follow separate
+  accounting in the launch and run summaries. A coarse evaluation grid can
+  select adjacent checkpoints for runs with nearly equal throughput.
+- **Uncertainty.** Retain all six paired differences, sample SD and a
+  two-sided 95% paired Student-t interval (5 degrees of freedom). Enumerate the
+  64 sign assignments as a sensitivity check, conditional on exchangeable signs.
+  Use the pilot to decide whether to spend more compute.
+- **Promotion.** A separated arm must have positive lower interval bounds on
+  both return comparisons, gains in at least five of six seeds on both axes,
+  finite diagnostics and median paired end-to-end slowdown at most 10%. Otherwise
+  stop before multi-hour runs or E0 transfer. A failed gate applies to this
+  screen's precision, simulator and budget.
+- **Cost.** Record real transitions/s, learner updates/s, peak CUDA allocation,
+  peak host RSS, sampled action saturation, order-parameter range and threshold
+  crossings. Phase and pair sampling are linear in actuator count. Q-guided
+  transport additionally needs 20 field evaluations per policy action and 20
+  critic input gradients on a minibatch every eighth learner update. Use the
+  observed wall clock to quantify those differences.
+
+## Run, interrupt and resume
+
+```bash
+python -m hdeirl.screen --seed 0 --method phase --gpu 0 --out runs/example
+python -m hdeirl.queue --out runs/screen-01 --gpus 0 1 2 3
+python -m hdeirl.score runs/screen-01
+```
+
+GPU numbers refer to physical `nvidia-smi` indices. Each worker checks
+utilization and compute processes, locks its assigned slot, and exposes only
+that GPU's UUID. Omitting GPU arguments selects CPU. Every queue dispatches
+one seed block at a time, rotates methods across cards and waits for all
+started processes in a block. Failed blocks stop further dispatch. The default
+pilot contains 24 runs with a 480-second per-launch ceiling. Inspect any failed
+launch log before using the same queue command with `--resume`. A queue allows
+at most two explicit launches per job and retains all attempt logs.
+
+To keep a queue alive across chat or terminal disconnects, use a detached
+`tmux` session on hosts with tmux, for example after activating the environment.
+
+```bash
+tmux new-session -d -s hdeirl-screen 'python -m hdeirl.queue --out runs/screen-02 --gpus 0 1 2 3'
+```
+
+For an exact continuation check, run two identical configurations in distinct
+directories, first continuously, then with `--stop-after 300` followed by
+`--resume` against the second directory. Compare both `last.pt` files with
+`python -m hdeirl.verify runs/whole runs/split`. The screen checkpoints at
+episode boundaries and stores the full retained episode history for these short
+budgets, both Adam states keyed by parameter name, model and target critics,
+running Q scale, transport state, simulator and policy RNGs, and training
+counters. Recovery rebuilds replay and resets the next episode using the saved
+simulator streams. Resume uses the original source revision and runtime. Only
+load locally generated, trusted checkpoints.
+
+The queue directory contains its frozen protocol, state, per-launch commands
+and logs, and separate directories for each seed/arm. Each run owns its
+manifest, hardware, code revision, configuration hashes, metrics and checkpoint.
+Raw artifacts and numerical scoreboards live under the ignored `runs/` tree.

@@ -1,0 +1,81 @@
+import math
+from types import SimpleNamespace
+
+import pytest
+import torch
+from torch import nn
+
+from hdeirl import runtime
+from hdeirl.exploration import PairNoise, PhaseNoise, nearest_pairs, sample_policy
+
+
+@pytest.fixture(params=("pairs", "phase"))
+def case(request):
+    torch.manual_seed(23)
+    torch.set_num_threads(1)
+    phase = torch.tensor([0.1, 1.2, 2.5, -0.4, 3.0], dtype=torch.double)
+    nodes = torch.stack((phase.sin(), phase.cos()), -1)
+    transform = PairNoise([1, 3, 0, 4, 2]) if request.param == "pairs" else PhaseNoise(range(5))
+    return transform.double(), nodes
+
+
+def test_covariance_logdet_and_empirical_moments(case):
+    transform, nodes = case
+    eye = torch.eye(5, dtype=torch.double)
+    rows, log_det = transform(eye, nodes)
+    covariance = rows.T @ rows
+    torch.testing.assert_close(covariance.diag(), torch.ones_like(covariance.diag()))
+    assert torch.linalg.eigvalsh(covariance).min() > 0
+    assert (covariance - eye).abs().max() > .1
+    torch.testing.assert_close(log_det.squeeze(), torch.linalg.slogdet(rows).logabsdet)
+    sample, _ = transform(torch.randn(80000, 5, dtype=torch.double), nodes)
+    torch.testing.assert_close(sample.mean(0), torch.zeros(5, dtype=torch.double), atol=.014, rtol=0)
+    torch.testing.assert_close(torch.cov(sample.T), covariance, atol=.022, rtol=0)
+
+
+class Head(nn.Module):
+    def forward(self, z, *, node_states):
+        return z
+
+
+def test_density_matches_dense_reference_and_gradients(case):
+    runtime.use_reference()
+    from netcc_rl.algorithms.proposed.models.world_model import WorldModel
+
+    transform, nodes = case
+    cfg = SimpleNamespace(action_dim=5, gaussian_action_low=-2., gaussian_action_high=4.)
+    model = SimpleNamespace(cfg=cfg, _pi=Head(), policy_log_std=lambda x: x)
+    model._pi.exploration = transform
+    model._squashed_gaussian = lambda *args: WorldModel._squashed_gaussian(model, *args)
+    logits = (.2 * torch.randn(2, 3, 10, dtype=torch.double)).requires_grad_()
+    eps = torch.randn_like(logits[..., :5])
+    action, info = sample_policy(model, logits, noise=eps, node_states=nodes)
+    mean, log_std = logits.chunk(2, -1)
+    rows, _ = transform(torch.eye(5, dtype=torch.double), nodes)
+    matrix = log_std.exp().unsqueeze(-1) * rows.T
+    x = mean + (matrix @ eps.unsqueeze(-1)).squeeze(-1)
+    reference = torch.distributions.MultivariateNormal(mean, covariance_matrix=matrix @ matrix.mT)
+    expected = reference.log_prob(x) - (math.log(3.) + torch.log1p(-x.tanh().square())).sum(-1)
+    torch.testing.assert_close(action, 1 + 3 * x.tanh())
+    torch.testing.assert_close(info["scaled_entropy"].squeeze(-1), -expected / 5)
+    variables = (logits, *transform.parameters())
+    actual_grad = torch.autograd.grad(info["entropy"].sum(), variables, retain_graph=True)
+    dense_grad = torch.autograd.grad(-expected.sum(), variables)
+    for actual, dense in zip(actual_grad, dense_grad):
+        torch.testing.assert_close(actual, dense, rtol=1e-8, atol=1e-8)
+    extreme = torch.cat((logits[..., :5].detach() + 100, logits[..., 5:].detach() - 10), -1)
+    at_boundary, boundary_info = sample_policy(model, extreme, noise=eps, node_states=nodes)
+    assert torch.isfinite(boundary_info["entropy"]).all()
+    assert at_boundary.min() >= -2 and at_boundary.max() <= 4
+
+
+def test_zero_phase_direction_and_odd_driver_pairing():
+    nodes = torch.tensor([[0., 1.], [0., 1.]])
+    eps = torch.tensor([[1., 2.]])
+    residual, logdet = PhaseNoise([0, 1])(eps, nodes)
+    torch.testing.assert_close(residual, eps)
+    assert logdet.item() == 0
+    order = nearest_pairs([[0, 1, 0], [1, 0, 1], [0, 1, 0]], [0, 2, 1])
+    assert order == [0, 2, 1]
+    single, _ = PairNoise([0])(eps[:, :1], None)
+    torch.testing.assert_close(single, eps[:, :1])
