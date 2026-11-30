@@ -60,6 +60,7 @@ model, so they are averaged within seed.
 python -m hdeirl.screen --seed 0 --method phase --gpu 0 --out runs/example
 python -m hdeirl.queue --out runs/screen-01 --gpus 0 1 2 3
 python -m hdeirl.score runs/screen-01
+python -m hdeirl.diagnose runs/screen-01 --seed 0 --gpu 0
 ```
 
 GPU numbers refer to physical `nvidia-smi` indices. Each worker checks
@@ -93,3 +94,10 @@ The queue directory contains its frozen protocol, state, per-launch commands
 and logs, and separate directories for each seed/arm. Each run owns its
 manifest, hardware, code revision, configuration hashes, metrics and checkpoint.
 Raw artifacts and numerical scoreboards live under the ignored `runs/` tree.
+
+The diagnostic command reads the four final checkpoints for one seed and probes
+the same five warmup observations for all arms. It computes the analytic
+pre-squash noise spectrum for the Gaussian arms and empirical within-state
+action correlations for all arms. It times serial policy calls and full learner
+updates in memory on one device. Its separate run directory records the source
+queue, hardware, timing budget and results.

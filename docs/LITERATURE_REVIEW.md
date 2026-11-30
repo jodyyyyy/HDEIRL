@@ -1,0 +1,54 @@
+# 探索噪声与 QFlex
+
+核验日期为 2026-11-30。以下比较关注随机性进入哪一层、是否导致给定状态下
+不同动作维度相关，以及 E8 需要付出的计算成本。
+
+## QFlex 身份与实现
+
+Yunyue Wei、Chenhui Zuo、Yanan Sui，*Scalable Exploration for High-Dimensional
+Continuous Control via Value-Guided Flow*，ICLR 2026，arXiv:2601.19707v1。
+论文用可学习高斯产生源动作，从这些点沿动作梯度 ∇aQ 做有限步上升，生成目标
+动作。状态条件速度场在源与目标的线性插值处拟合二者之差，执行时用 Euler 积分
+传输整个动作样本。论文实验使用 20 次梯度更新、初始步长 0.01 和 20 次 Euler 步。
+这一传输能同时改变动作的位置和形状。它为“只改噪声”提供了有意义的竞争假设。
+[ICLR 正式论文](https://openreview.net/pdf?id=kIYNtxE13h) · [版本记录](https://arxiv.org/abs/2601.19707v1)
+
+作者代码固定在 `a028cfa76525a62bfb90d76c6f1535f697121383`。训练文件能追踪到
+双 Q 取小、动作梯度上升、detach 目标和速度回归；推理网络提供参考高斯与流动作。
+论文正文描述以批归一化稳定 Q，所查代码还维护软更新的目标参数。因此复现实验
+应注明选用论文描述还是代码快照。E8 的 `qflow` 保留高斯初始化、梯度教师、
+流匹配与 Euler 采样，复用 E8 的世界模型和 Critic；每八次更新拟合一次，在边界
+逐步投影。它是计算受控的迁移对照，原作者完整算法的复现仍待单独验证。
+[作者训练代码](https://github.com/LNSGroup/Qflex/blob/a028cfa76525a62bfb90d76c6f1535f697121383/relax/algorithm/flow_exp.py)
+· [作者采样代码](https://github.com/LNSGroup/Qflex/blob/a028cfa76525a62bfb90d76c6f1535f697121383/relax/network/flow.py)
+
+## 相关方法与本项目的取舍
+
+- **Lattice。** Alberto Silvio Chiappa、Alessandro Marin Vargas、Ann Zixiang Huang、
+  Alexander Mathis，*Latent Exploration for Reinforcement Learning*，NeurIPS 2023，
+  arXiv:2305.20065。将噪声注入策略隐层，由输出映射产生执行器间的协变，另有
+  时间相关性。论文使用 PyBullet 与 MyoSuite。它是最直接的空间相关先例。
+  E8 的共享输出头逐节点生成两个标量，显式执行器因子能单独检验协方差机制。
+  [论文](https://arxiv.org/abs/2305.20065v2) · [作者实现](https://github.com/amathislab/lattice)
+- **gSDE。** Antonin Raffin、Jens Kober、Freek Stulp，*Smooth Exploration for
+  Robotic Reinforcement Learning*，CoRL，PMLR 164，2022，arXiv:2005.05719。
+  特征乘随机权重矩阵，矩阵在若干步内复用，控制动作随状态与时间平滑变化。
+  各动作列独立时，单时间步的条件协方差仍可为对角形。适合作为第二因素检验。
+  [正式论文](https://proceedings.mlr.press/v164/raffin22a.html)
+- **参数空间噪声。** Matthias Plappert 等，*Parameter Space Noise for Exploration*，
+  ICLR 2018，arXiv:1706.01905。扰动整套策略参数会产生一致的轨迹级行为；
+  振幅可按动作偏移量调节。共享参数会把扰动带到多个执行器，也引入时间持续性。
+  [论文](https://arxiv.org/abs/1706.01905v2)
+- **时间有色噪声。** Onno Eberhard、Jakob Hollenstein、Cristina Pinneri、
+  Georg Martius，*Pink Noise Is All You Need: Colored Noise Exploration in Deep
+  Reinforcement Learning*，ICLR 2023。通过时间频谱改变连续控制中的探索轨迹。
+  若各维生成独立序列，时间相关性可以在空间协方差仍为对角形时出现。
+  [作者论文](https://onnoeberhard.com/bib/eberhard-2023-pink/doc.pdf)
+- **共享潜变量。** Anuj Mahajan、Tabish Rashid、Mikayel Samvelyan、Shimon Whiteson，
+  *MAVEN: Multi-Agent Variational Exploration*，NeurIPS 2019，arXiv:1910.07483。
+  高层策略给多智能体共享潜变量，使联合行为在一段时间内保持一致。原实验为
+  离散合作控制；移植到连续 E8 需要额外定义动作密度、尺度与保持时长。
+  [正式论文](https://papers.neurips.cc/paper_files/paper/2019/hash/f816dc0acface7498e10496222e9db10-Abstract.html)
+
+这些论文支持对空间、时间、均值传输分别设对照。Kuramoto 上的净收益由本项目
+按相同边缘尺度、真实转移预算和实际耗时独立检验。
