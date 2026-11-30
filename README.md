@@ -17,6 +17,7 @@ This is a research hypothesis, not a predetermined answer. The project will comp
 
 ## Start here
 
+- [Current handoff](docs/STATUS.md) — resume from the latest verified stage and locate local experiment records.
 - [Research brief](docs/RESEARCH_BRIEF.md) — full research goals, hypotheses, work packages, evaluation plan, project boundaries, and deliverables.
 - [Agent instructions](AGENTS.md) — operating rules for Codex and other coding agents.
 - [Codex start prompt](CODEX_START.md) — initial handoff instruction.
@@ -36,4 +37,4 @@ This is a research hypothesis, not a predetermined answer. The project will comp
 
 ## Current status
 
-Repository scaffold and research brief initialized. No algorithmic result is claimed yet. The first work is WP0 (code audit and baseline reproduction) and WP1 (literature review and QFlex verification).
+The first bounded Kuramoto E8 screen is complete. The handoff identifies the pinned source revisions, experiment registry and reproduction commands.

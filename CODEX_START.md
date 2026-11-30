@@ -1,5 +1,9 @@
 # Codex handoff — start HDEIRL
 
+For an existing checkout, read [the current handoff](docs/STATUS.md) before
+using the original start-up sequence below. It records completed runs and the
+exact source revisions required to continue them.
+
 You are now taking over HDEIRL as its autonomous research lead and engineering lead.
 
 Before acting, read:
