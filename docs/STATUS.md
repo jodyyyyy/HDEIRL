@@ -4,12 +4,31 @@
 `main` 分支。新对话先看本页、`AGENTS.md` 和研究任务书。相同主机上可以
 直接使用原工作区，跨主机可重新克隆代码和冻结的实验协议。
 
-**第二轮入口** 为 `hdeirl.feedback_loop`。当前工作转向整体策略、均值学习与
-结构化探索之间的可区分贡献。新对话先读本机 `runs/policy-feedback-v2/state.json`，
-其中有已完成阶段、证据路径、当前阶段与下一步选择。同一条启动命令可接续。
-[分支条件、运行指令与冻结协议](../experiments/feedback.md)
+## 自反馈实验交接
 
-- **实验代码版本** `389df0bd37d930a489ec06ea04b3cf6f807bf1e7`。
+本机工作区为 `/media/hk/soft/wxd/HDEIRL`。在本机读取下列三个 `state.json`，
+其 `history` 记录每次决策、所用提交、支持证据和分支理由，`attempts` 保留失败及重启。
+若状态为 `succeeded` 且阶段为 `done`，可直接阅读对应证据。研究报告、实际策略参数、
+模型及原始回合数据保存在本机的 `runs/` 并随对话关闭保留。
+
+- `runs/policy-feedback-v2/` 包含首轮回报分解、冻结策略诊断、整回合探索、原生 E8
+  与校准残差的确认实验及后续分支。GPU 队列的锁定代码是 `b20bf55`。查看
+  `confirm/queue/queue.json` 可获得每个种子、GPU、命令、重试与权重路径。
+  [整体策略实验](../experiments/feedback.md)
+- `runs/phase-reference-v1/` 保存参考相位的候选筛选与独立验证。代码 `e2d4aff`。
+  `holdout/` 内每个训练种子的每次增益更新与评估回合均可复查。
+  [相位参照实验](../experiments/phase_reference.md)
+- `runs/phase-transfer-v1/` 保存预先指定种子的冻结策略、新物理系统快照和原环境
+  评估。代码 `3d4a2e8`。`policy.json` 与 `hdeirl.phase_transfer.evaluate_policy`
+  可直接用于复测。完整汇总位于本机 `runs/policy-feedback-v2/REPORT.md`。
+
+获得全新克隆时，按实验手册的依赖顺序从首轮开始重建。恢复中断的已有 GPU 队列时，
+使用其 `queue.json` 指定的源提交、设备和原有目录。各协议的开发种子及独立验证种子
+均已固定，后续比较应另取未参与本轮选择的种子。
+
+## 首轮审计与筛选
+
+- **首轮代码版本** `389df0bd37d930a489ec06ea04b3cf6f807bf1e7`。
 - **固定上游** `jodyyyyy/NetCC-RL@97e1392baf658f6493ceb062458a64399b417708`。
   本项目仅读取这一版本。工作区内的检出位置为 `.cache/NetCC-RL`。
 - **工作进度** 已完成原版 E8 训练与独立重载、QFlex 核验、三种对照的实现、
@@ -22,10 +41,6 @@
   `runs/verify-named-v1/` 保存两种方法的连续与断点对照。早期失败的恢复试验
   保存在 `runs/validation-20261130T104350Z/`。原版基线清单位于
   `runs/20261130T103847Z-upstream-E8-s0-547bab00/manifest.json`。
-- **继续接手** 在同机先读取以上清单。若只有全新克隆，按实验手册获取上游和
-  指定版本的依赖，选择新运行目录可以复现实验。首轮已完成晋级判断。若开展
-  新一轮，先用独立基线校准 warmup 后的学习窗口，并提高等时比较的评估密度，
-  然后再冻结新协议。重新打开对话不需要重跑。
 - **资源与数据** 仅使用本机空闲的物理 GPU 0–3。工作进程检查卡的 UUID、利用率
   和计算进程。研究数值、权重及原始日志保存在本机，GitHub 保存代码、协议、
   资料出处及交接入口。

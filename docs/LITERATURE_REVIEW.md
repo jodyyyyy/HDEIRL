@@ -52,3 +52,15 @@ Continuous Control via Value-Guided Flow*，ICLR 2026，arXiv:2601.19707v1。
 
 这些论文支持对空间、时间、均值传输分别设对照。Kuramoto 上的净收益由本项目
 按相同边缘尺度、真实转移预算和实际耗时独立检验。
+
+## 直接学习均值和神经残差
+
+- Horia Mania、Aurelia Guy、Benjamin Recht 在 NeurIPS 2018 研究用参数空间的
+  随机搜索训练低维连续控制策略，并通过大量随机种子检查评估波动。本项目在
+  固定的相位特征上用正负整回合回报拟合一个增益，同时比较执行器间共享或独立
+  的扰动方向。动作有界、扰动分布及更新规则见本项目协议。
+  [NeurIPS 论文](https://proceedings.neurips.cc/paper_files/paper/2018/hash/7634ea65a4e6d9041cfd3f7de18e334a-Abstract.html)
+- Tobias Johannink 等研究将常规反馈控制器与强化学习训练的残差组合。这里以
+  有界凸组合将校准策略接入 E8，并单独评估关闭残差与仅执行校准策略的回报，
+  用于检验神经修正的额外贡献。
+  [作者论文](https://arxiv.org/abs/1812.03201)

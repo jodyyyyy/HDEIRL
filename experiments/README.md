@@ -20,6 +20,28 @@ H=3, UTD=1, 150 warmup transitions and minibatches of 32. The formal E8 profile
 uses 5,000 warmup transitions, minibatches of 512 and compiled CUDA execution.
 The shorter profile tests the exploration mechanism at a different budget.
 
+## Rebuild the feedback experiments from a clean clone
+
+Use the pinned environment and dependencies above. These four commands are in
+dependency order. The first creates the reference screen consumed by the audit.
+The recorded same-host GPU confirmation uses physical cards 0, 1 and 2. A fresh
+queue may select other idle cards from the authorized range. Use the original
+device list and source revision for a partially completed queue. The two phase
+experiments use one CPU thread and can start once their input evidence exists.
+
+```bash
+export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1
+python -m hdeirl.queue --protocol experiments/screen.json --out runs/kuramoto-e8-screen-v1 --gpus 0 1 2
+python -m hdeirl.feedback_loop --out runs/policy-feedback-v2 --gpus 0 1 2
+python -m hdeirl.phase_reference --out runs/phase-reference-v1
+python -m hdeirl.phase_transfer --out runs/phase-transfer-v1
+```
+
+The second command validates existing stage evidence on restart. The third
+reads its pilot evidence, and the fourth consumes the third run's promotion
+decision. Timing and matched-clock checkpoints can vary between hardware runs.
+See [whole-policy confirmation](feedback.md) and [reference selection and transfer](phase_reference.md).
+
 ## Prespecified pilot
 
 `screen.json` freezes six training seeds (0–5), four arms, 600 transitions and
