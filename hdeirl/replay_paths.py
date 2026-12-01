@@ -40,7 +40,8 @@ def rng_state(agent):
     import torch
 
     return dict(python=random.getstate(), numpy=np.random.get_state(), torch=torch.get_rng_state(),
-                cuda=torch.cuda.get_rng_state(), evaluation=agent.eval_generator.get_state())
+                cuda=torch.cuda.get_rng_state() if agent.device.type == "cuda" else None,
+                evaluation=agent.eval_generator.get_state())
 
 
 def restore_rng(state, agent):
@@ -50,7 +51,8 @@ def restore_rng(state, agent):
     random.setstate(state["python"])
     np.random.set_state(state["numpy"])
     torch.set_rng_state(state["torch"])
-    torch.cuda.set_rng_state(state["cuda"])
+    if state["cuda"] is not None:
+        torch.cuda.set_rng_state(state["cuda"])
     agent.eval_generator.set_state(state["evaluation"])
 
 
@@ -68,7 +70,9 @@ def fit(directory, data, learner, archive, spec, hardware):
     directory.mkdir(exist_ok=True)
     original = queue.read(archive / "manifest.json")
     c = original["config"]
-    settings = dict(source=original["identity"], protocol=rt.digest(spec), data=data, learner=learner,
+    cuda = hardware["device"].startswith("cuda")
+    strict = spec.get("exact_reference", True)
+    settings = dict(source=original["identity"], protocol=rt.digest(spec), data=data, learner=learner, device=hardware["device"],
                     seed=c["seed"], environment=c["environment"], physical_index=hardware["physical_index"])
     manifest_path = directory / "manifest.json"
     final = directory / "result.json"
@@ -84,7 +88,8 @@ def fit(directory, data, learner, archive, spec, hardware):
     check = torch.load(archive / "last.pt", map_location="cpu", weights_only=False)
     episodes = check["episodes"]
     if (original["hdeirl_commit"] != spec["source_revision"] or original["netcc_commit"] != rt.REVISION or
-            original["hardware"]["gpu"] != hardware["gpu"] or original["hardware"]["driver"] != hardware["driver"]
+            (strict and original["hardware"]["device"] != hardware["device"]) or
+            (strict and cuda and (original["hardware"]["gpu"] != hardware["gpu"] or original["hardware"]["driver"] != hardware["driver"]))
             or c["method"] != data or check["identity"] != original["identity"] or check["step"] != c["steps"]):
         raise ValueError("Training archive or hardware class differs from its declared identity")
     opts = [f"device={hardware['device']}", f"seed={c['seed']}", f"steps={c['steps']}",
@@ -93,7 +98,8 @@ def fit(directory, data, learner, archive, spec, hardware):
     cfg = load_config(rt.reference_config(c["environment"],c["arm"]),opts)
     set_seed(c["seed"],1)
     torch.use_deterministic_algorithms(True)
-    provenance = rt.provenance(settings,hardware,[sys.executable,"-m","hdeirl.replay_paths",*sys.argv[1:]])
+    module = "hdeirl.replay_paths" if cuda else "hdeirl.replay_cpu_control"
+    provenance = rt.provenance(settings,hardware,[sys.executable,"-m",module,*sys.argv[1:]])
     if manifest_path.exists():
         old = queue.read(manifest_path)
         if old["config_sha256"] != provenance["config_sha256"] or old["hdeirl_commit"] != provenance["hdeirl_commit"]:
@@ -119,11 +125,13 @@ def fit(directory, data, learner, archive, spec, hardware):
                 for episode in episodes[:step // screen.EPISODE]:
                     buffer.add(episode)
                 restore_rng(saved["rng"],agent)
-            torch.cuda.reset_peak_memory_stats()
+            if cuda:
+                torch.cuda.reset_peak_memory_stats()
             start = perf_counter()
 
             def wall():
-                torch.cuda.synchronize()
+                if cuda:
+                    torch.cuda.synchronize()
                 return elapsed + perf_counter() - start
 
             def evaluate_diagonal(config):
@@ -137,7 +145,7 @@ def fit(directory, data, learner, archive, spec, hardware):
             while step < c["steps"]:
                 step += 1
                 if step > c["warmup"]:
-                    # The online action draws from this same CUDA stream before the update.
+                    # The native behavior action consumes this draw before the learner update.
                     torch.randn((1,cfg.action_dim),device=agent.device)
                 if step % screen.EPISODE == 0:
                     buffer.add(episodes[step // screen.EPISODE - 1])
@@ -149,7 +157,7 @@ def fit(directory, data, learner, archive, spec, hardware):
                 if step in grid:
                     values = evaluate_diagonal(cfg)
                     trace.append(dict(step=step,returns=values,elapsed=wall()))
-                release = step >= c["warmup"] and step % screen.EPISODE == 0 and foreign_compute(hardware)
+                release = cuda and step >= c["warmup"] and step % screen.EPISODE == 0 and foreign_compute(hardware)
                 if step in spec["checkpoint_steps"] or release:
                     payload = dict(identity=provenance["config_sha256"],step=step,updates=updates,trace=trace,
                                    elapsed=wall(),training=screen.training_state(agent),rng=rng_state(agent))
@@ -162,7 +170,7 @@ def fit(directory, data, learner, archive, spec, hardware):
             duration = wall()
             if updates != check["updates"] or step != check["step"]:
                 raise ValueError("Replay missed scheduled updates or transitions")
-            if data == learner:
+            if strict and data == learner:
                 restored = torch.load(path,map_location="cpu",weights_only=False)
                 exact(check["training"],restored["training"],"source learner")
                 for k in ("torch","cuda","evaluation"):
@@ -175,8 +183,8 @@ def fit(directory, data, learner, archive, spec, hardware):
             returns = evaluate_diagonal(heldout)
             result = dict(ended=rt.now(),data=data,learner=learner,seed=c["seed"],trace=trace,
                           validation=dict(seeds=list(range(heldout.eval_seed,heldout.eval_seed+len(returns))),returns=returns),
-                          same_source_verified=data==learner,steps=step,updates=updates,wall_seconds=duration,
-                          updates_s=updates/duration,peak_cuda_MiB=torch.cuda.max_memory_allocated()/2**20,
+                          same_source_verified=strict and data==learner,steps=step,updates=updates,wall_seconds=duration,
+                          updates_s=updates/duration,peak_cuda_MiB=torch.cuda.max_memory_allocated()/2**20 if cuda else 0,
                           peak_host_MiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024)
             rt.write_json(final,result)
             provenance.update(status="succeeded",ended=result["ended"])
@@ -237,7 +245,7 @@ def summarize(root,spec):
     for seed in spec["seeds"]:
         directory=root/f"s{seed}"
         cells={key(*c):queue.read(directory/key(*c)/"result.json") for c in CELLS}
-        if not all(cells[k]["same_source_verified"] for k in ("II","JJ")):
+        if spec.get("exact_reference",True) and not all(cells[k]["same_source_verified"] for k in ("II","JJ")):
             raise ValueError("Both historical learners must reproduce exactly")
         valid=list(range(spec["validation_seed"],spec["validation_seed"]+spec["validation_episodes"]))
         if any(v["validation"]["seeds"]!=valid for v in cells.values()):
@@ -249,7 +257,8 @@ def summarize(root,spec):
         for store, traces in ((fixed,{k:d["trace"][-1] for k,d in cells.items()}),(timed,cutoff)):
             for k,v in contrasts({k:float(np.mean(t["returns"])) for k,t in traces.items()}).items():
                 store.setdefault(k,[]).append(v)
-        rows.append(dict(seed=seed,gpu=queue.read(directory/"allocation.json")["gpu"],
+        allocation=queue.read(directory/"allocation.json")
+        rows.append(dict(seed=seed,allocation=allocation,gpu=allocation.get("gpu"),
                          cutoff_steps={k:t["step"] for k,t in cutoff.items()},deadline=deadline,
                          wall_seconds={k:d["wall_seconds"] for k,d in cells.items()},
                          validation_means={k:float(np.mean(v["validation"]["returns"])) for k,v in cells.items()}))

@@ -19,6 +19,9 @@ def build(out, online, replay, replication):
         raise ValueError("All three studies must have complete evidence")
     live=queue.read(online/"evidence.json")["environments"]
     paths=queue.read(replay/"evidence.json")
+    exact_replay=queue.read(replay/"protocol.json").get("exact_reference",True)
+    if not exact_replay and not queue.read(replay/"native_cpu_control"/"result.json")["same_source_verified"]:
+        raise ValueError("CPU-native positive control has not passed")
     repeat=queue.read(replication/"swing"/"evidence.json")
     old=rt.ROOT/queue.read(replay/"protocol.json")["source"]/"swing"
     old_jobs=queue.read(old/"queue.json")["jobs"]
@@ -33,6 +36,8 @@ def build(out, online, replay, replication):
             "data_joint":"固定联合学习规则，交换数据","learner_native":"固定独立采集的数据，交换学习规则",
             "learner_joint":"固定联合采集的数据，交换学习规则","interaction":"两因素交互",
             "data_average":"数据差的两种顺序平均","learner_average":"学习规则差的两种顺序平均"}
+    if not exact_replay:
+        labels["total"]="固定旧数据，在 CPU 上联合组合减独立组合"
     row_paths=[[label,interval(effects[k],"crossed_ci95"),interval(paths["equal_steps"][k]),interval(paths["equal_time"][k])]
                for k,label in labels.items()]
     online_rows, costs=[],[]
@@ -61,7 +66,9 @@ def build(out, online, replay, replication):
         "## 交换真实回放与学习规则",
         "独立或联合采集者的已记录回合，分别交给独立或联合学习规则。每种子的四次重训都从同一初始化出发，"
         "严格按照原时间顺序开放回合，复现采样和学习随机数，每次 1,301 个更新。"
-        "两个原始组合在全部六个种子上逐位复现模型、两个优化器、Q 尺度、学习随机流和历史评估。"
+        + ("两个原始组合在全部六个种子上逐位复现模型、两个优化器、Q 尺度、学习随机流和历史评估。" if exact_replay else
+           "本表在 CPU 上重训旧 GPU 策略采集的数据。独立的 CPU 原生阳性对照逐位复现模型、两个优化器、Q 尺度、学习随机流和所有历史评估。"
+           "CPU 的噪声随机流与 GPU 不同，以下 CPU 分解只能回答换训练后端后固定数据的反应。") +
         "反事实组合没有收集新的训练转移。所有结论使用原始回报单位，数值越高越好。",
         table(["配对对照","12 个新初态","等转移，原评估初态","等回放耗时，原评估初态"],row_paths),
         "新初态 641000–641011 的区间按训练种子和共用初态交叉重采样。其余两列按训练种子给出配对 t 区间。"
@@ -83,7 +90,7 @@ def build(out, online, replay, replication):
         "## Swing 的独立复验",
         "首轮线上实验结束后，根据 Swing 的逐种子分布选定一次独立复验。"
         "训练参数、相关强度、预算和判断规则全部锁定，改用 12 个新训练种子 730–741 以及全新的评估初态。"
-        "两个阶段分别计分；首轮选择该任务对复验动机的影响保存在本机 decision.json。",
+        "两个阶段分别计分。首轮选择该任务对复验动机的影响保存在本机 decision.json。",
         table(["阶段","等转移差","等时差","12 个新初态差","按训练种子的回报差中位数","正差种子","训练耗时增幅"],[
             [label,interval(d["equal_steps"]),interval(d["equal_time"]),interval(d["heldout"],"crossed_ci95"),
              f"{median(d['heldout']['paired_training']['differences']):+.3f}",
@@ -99,7 +106,7 @@ def build(out, online, replay, replication):
         "真实在线训练时间和历史数据重训时间分别计量。每次运行的设备、配对顺序、实际墙钟、回放截止步、"
         "回合回报、完整权重、随机数和优化器状态位于对应账本。",
         f"在线工作代码 {sources[0]['code']}，历史回放工作代码 {sources[1]['code']}，只读上游 {rt.REVISION}。"
-        " GitHub 保存工程与协议；本机保留数值报告与模型。"
+        " GitHub 保存工程与协议，本机保留数值报告与模型。"
         " [复现协议](https://github.com/jodyyyyy/HDEIRL/blob/main/experiments/noise_paths.md)"
     ]
     out.mkdir(parents=True,exist_ok=True)
@@ -122,8 +129,12 @@ def build(out, online, replay, replication):
         indexed.extend((done,done.parent/"allocation.json"))
         for f in done.parent.glob("*/result.json"):
             indexed.extend((f,f.parent/"last.pt",f.parent/"manifest.json"))
+    if not exact_replay:
+        indexed.extend(replay/"native_cpu_control"/f for f in ("result.json","last.pt","manifest.json"))
+        indexed.append(replay/"decision.json")
     rt.write_json(out/"HANDOFF.json",dict(created=rt.now(),reporter=rt.command("git","rev-parse","HEAD"),
                   reporter_sha256=digest_file(Path(__file__)),netcc=rt.REVISION,online=sources[0]["code"],
+                  exact_historical_gpu_replay=exact_replay,
                   replay=sources[1]["code"],replication=sources[2]["code"],base=str(rt.RUNS.resolve()),
                   files={str(f.resolve().relative_to(rt.RUNS.resolve())):digest_file(f) for f in indexed}))
     print(path,flush=True)

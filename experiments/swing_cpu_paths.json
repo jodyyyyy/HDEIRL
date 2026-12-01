@@ -1,0 +1,14 @@
+{
+  "name": "swing-cpu-paths-v1",
+  "source": "runs/three-environment-joint-noise-v1",
+  "source_revision": "942fba88127aea79fcbafb996a99b1e33ee075c4",
+  "source_protocol": "779cc53d1f2e3c7d347af3cee800889826fb2b498615aea9d0819b38dea95cd2",
+  "environment": "swing", "seeds": [610,611,612,613,614,615],
+  "validation_seed": 641000, "validation_episodes": 12,
+  "bootstrap_seed": 64431, "bootstrap_replicates": 10000,
+  "checkpoint_steps": [5400,6000,6300], "exact_reference": false,
+  "control_source": "runs/three-environment-collection-only-v1/swing/s710",
+  "control_revision": "ce176ea80c39addb85121d3d0de5ee68593c6369",
+  "source_wait_trigger_seconds": 1200, "seed_timeout_seconds": 2100,
+  "cpu_cores": [14, 17, 22]
+}

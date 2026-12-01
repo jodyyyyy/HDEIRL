@@ -101,3 +101,23 @@ keep the reporter waiting for existing jobs. On the study host, the online
 worker is pinned at `ce176ea` for both the main and replication runs; the
 historical replay worker is pinned at `95faa57`. Numerical results and file
 digests live in `runs/noise-paths-v1/`.
+
+## Fixed-history CPU sensitivity
+
+When the authorized GPUs still have other active users after 20 minutes, a
+separate bounded CPU study can reuse the same historical Swing datasets and
+the same factorial design. The historical GPU jobs use their own ledger.
+First reproduce a native CPU training run from seed 710 and require exact
+model, optimizer, Q scale, random-state and evaluation agreement. Then train
+each historical dataset with both learners, keeping the core and all
+initializations within a seed paired. The CPU random stream differs from the
+historical GPU run. This estimates fixed-data sensitivity to the learner on
+another backend. Only the original GPU study tests historical path attribution.
+The CPU protocol allows a maximum of 25 fits, including the positive control.
+
+```bash
+python -m hdeirl.replay_cpu_control
+python -m hdeirl.noise_paths_report --replay runs/swing-cpu-paths-v1 --out runs/noise-cpu-sensitivity-report-v1
+```
+
+[CPU settings](swing_cpu_paths.json)
