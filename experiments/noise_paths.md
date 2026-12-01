@@ -1,0 +1,58 @@
+# Separating the collection and learning paths
+
+## Chronological replay of the original Swing experiment
+
+Use the six archived independent and latent-factor Swing training histories,
+seeds 610–615. Cross the two data sources with the two original learners in a
+2 × 2 design. Replay episodes enter the buffer only when they originally ended.
+Match initialization, the online action draw stream, minibatch sampling, learner
+draws, optimizer cadence, evaluation policy and budgets. For each diagonal cell,
+require exact original model, both Adam states, running Q scale, and learner RNG
+agreement on the original GPU class. Evaluate all cells with diagonal innovations.
+Use 12 fresh common resets beginning at 641000. Report simple effects, their
+interaction and a symmetric allocation of the end-to-end change. This intervention
+changes the replay history available to the learner. A joint-data effect can
+contain all historical effects of the policy that collected those data.
+
+## A new behavior-only online intervention
+
+At the first learned action and then each new episode, use only the last four
+complete training episodes. At 15 ten-step-spaced offsets compare the current
+native squashed policy location at the observed state and five transitions later.
+Let X contain those within-episode coordinate changes after column centering
+and normalization to unit Euclidean norm. Constant columns remain independent.
+Use the empirical correlation C with diagonal one and off-diagonal entries
+from the Gram matrix of X. Set R = 0.75 I + 0.25 C and let L be its Cholesky
+factor. The collector uses L times the same standard normal innovations as
+the native E8 actor. The learner, TD target, actor density, optimizers and all
+evaluation actions use the original diagonal policy. No task features or
+reward labels enter this estimator. Each univariate marginal is conserved and
+the smallest eigenvalue of R is at least 0.75. The empirical action directions
+may prioritize changes that the mean already expresses; real returns test their
+exploratory value.
+
+The fresh E8 screen uses six paired seeds (710–715) per environment, 6,300
+transitions, 5,000 native warmup steps, and 1,301 updates per run. Both arms use
+the same single CPU core within a pair, alternating order over seeds. The
+complete warmup trajectories and initial evaluated policies must agree. Compare
+equal steps, a common training time deadline, and 12 additional held-out resets
+per seed (652000–652011) outside the timed window. Require positive lower 95%
+bounds in all three comparisons, and median training slowdown at most 10%,
+in each environment before advancing. Equal-step and equal-time intervals pair
+training seeds. The held-out interval resamples seeds and resets as crossed
+factors. No formal training uses the new validation resets.
+
+The two studies use different seeds, noise modules and hardware objectives.
+Inference about the original training path comes from swapping its data and
+learner. The online intervention asks whether collecting with a new correlated
+behavior policy can improve a native learner. Both studies are finite and save
+state and evidence on the research host.
+
+```bash
+python -m hdeirl.collection_study --cores 0 1 2 3 4 5
+```
+
+Choose available physical CPU cores on the executing host. Reuse the same cores
+and source revision for a resumption. Each training arm writes episode-boundary
+checkpoints and a per-attempt log. The frozen online settings are in
+[collection_only.json](collection_only.json).

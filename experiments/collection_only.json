@@ -1,0 +1,25 @@
+{
+  "name": "three-environment-collection-only-v1",
+  "environments": ["swing", "kuramoto", "sis"],
+  "arm": "E8",
+  "methods": ["independent", "replay_collection"],
+  "seeds": [710, 711, 712, 713, 714, 715],
+  "assessment": "common_diagonal",
+  "steps": 6300,
+  "warmup": 5000,
+  "batch_size": 32,
+  "checkpoint_every": 900,
+  "eval_seed": 651000,
+  "eval_episodes": 4,
+  "eval_every": 150,
+  "evaluation_steps": [4950, 5400, 5700, 6000, 6150, 6300],
+  "validation": {"seed": 652000, "episodes": 12},
+  "replay_collection": {
+    "strength": 0.25, "recent_episodes": 4, "lag": 5,
+    "observation_offsets": [0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 140]
+  },
+  "time_limit_seconds": 1500,
+  "max_slowdown": 0.10,
+  "bootstrap_seed": 65431,
+  "bootstrap_replicates": 10000
+}

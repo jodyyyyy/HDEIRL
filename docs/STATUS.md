@@ -4,6 +4,11 @@
 `main` 分支。新对话先看本页、`AGENTS.md` 和研究任务书。相同主机上可以
 直接使用原工作区，跨主机可重新克隆代码和冻结的实验协议。
 
+## 采集与学习路径
+
+下一轮将旧 Swing 训练轨迹和学习规则做二乘二交叉，并在三个环境的新种子上单独检验采集噪声。线上实验的本机账本为 `runs/three-environment-collection-only-v1/state.json`。保持原工作区的训练提交可按已存 CPU 核心配置续跑。研究协议包含输入信息、步数预算和预设判据。
+[路径消融与新采集器](../experiments/noise_paths.md)
+
 ## 三环境联合噪声
 
 Kuramoto、SIS 和 Swing 的成对训练、冻结策略强度检验、原生 critic 方向检验均已完成。三轮所用的源提交依次为 `942fba8`、`6f8f4e3`、`55b4ede`。对于跨任务噪声问题，从本机 `/media/hk/soft/wxd/HDEIRL/runs/three-environment-joint-noise-v1/REPORT.md` 开始。该报告含训练、同一权重开关噪声、价值方向、访问距离、两种墙钟口径与阶段决策。相邻的 `HANDOFF.json` 保存逐运行权重、证据及报告的 SHA-256。

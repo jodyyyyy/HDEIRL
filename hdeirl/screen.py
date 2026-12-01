@@ -2,6 +2,7 @@
 
 import argparse
 import contextlib
+from copy import copy
 import fcntl
 import json
 import os
@@ -16,7 +17,7 @@ from . import runtime as rt
 
 
 PROTOCOL = rt.ROOT / "experiments/screen.json"
-METHODS = ("independent", "pairs", "phase", "qflow", "feedback_shared", "feedback_iid", "latent_factor")
+METHODS = ("independent", "pairs", "phase", "qflow", "feedback_shared", "feedback_iid", "latent_factor", "replay_collection")
 EPISODE = 150
 
 
@@ -24,7 +25,7 @@ def read_protocol(path):
     spec = json.loads(Path(path).read_text())
     environment = spec.get("environment", "kuramoto")
     rt.reference_config(environment, spec["arm"])
-    if environment != "kuramoto" and set(spec["methods"]) - {"independent", "latent_factor"}:
+    if environment != "kuramoto" and set(spec["methods"]) - {"independent", "latent_factor", "replay_collection"}:
         raise ValueError("The cross-environment screen supports native and latent-factor sampling")
     if spec.get("assessment", "deployed") not in ("deployed", "common_diagonal"):
         raise ValueError("Unknown evaluation distribution")
@@ -37,6 +38,12 @@ def read_protocol(path):
     if (not spec["methods"] or not set(spec["methods"]) <= set(METHODS) or not spec["seeds"]
             or any(len(set(spec[k])) != len(spec[k]) for k in ("methods", "seeds"))):
         raise ValueError("Use a finite list of distinct methods and seeds")
+    if "replay_collection" in spec["methods"]:
+        c = spec["replay_collection"]
+        if (not 0 <= c["strength"] < 1 or c["recent_episodes"] < 1 or c["lag"] < 1 or
+                not c["observation_offsets"] or min(c["observation_offsets"]) < 0 or
+                max(c["observation_offsets"]) + c["lag"] > EPISODE):
+            raise ValueError("Invalid replay window or correlation strength")
     if "qflow" in spec["methods"]:
         tr = spec["transport"]
         if min(tr[k] for k in ("gradient_steps", "euler_steps", "every_updates", "batch", "step_size")) <= 0:
@@ -172,6 +179,10 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             attach_feedback(agent, fb)
             calibration = GainSearch(fb, method.removeprefix("feedback_"), seed,
                                      PhaseFeature.from_config(cfg, fb["feature"]))
+        collector, collector_fits = None, []
+        if method == "replay_collection":
+            from .replay_collection import ReplayCollection
+            collector = ReplayCollection(cfg.action_dim, spec["replay_collection"], agent.device)
         buffer = Buffer(cfg)
         episodes, evaluations, collection = [], [], []
         step = updates = 0
@@ -190,6 +201,9 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             restore_training(agent, saved["training"])
             if calibration is not None:
                 calibration.load_state_dict(saved["calibration"])
+            if collector is not None:
+                collector.load_state_dict(saved["collector"])
+                collector_fits = saved["collector_fits"]
             episodes, evaluations, collection = saved["episodes"], saved["evaluations"], saved["collection"]
             for rows in episodes:
                 buffer.add(rows)
@@ -232,7 +246,11 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                 rows = [record(obs, action_dim=cfg.action_dim)]
                 order, saturated, reached, total = [], 0, False, 0.0
                 for i in range(EPISODE):
-                    if calibrating:
+                    if collector is not None and step >= spec["warmup"]:
+                        if step == spec["warmup"] or i == 0:
+                            collector_fits.append(collector.refresh(agent, episodes, step))
+                        act = collector.act(agent, obs)
+                    elif calibrating:
                         act = calibration.act(obs, i)
                     else:
                         act = env.rand_act() if step < spec["warmup"] else agent.act(obs)
@@ -272,6 +290,8 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                                  evaluations=evaluations, rng=capture_rng(env, agent, torch, np))
                     if calibration is not None:
                         state["calibration"] = calibration.state_dict()
+                    if collector is not None:
+                        state.update(collector=collector.state_dict(), collector_fits=collector_fits)
                     tmp = checkpoint.with_suffix(".tmp")
                     torch.save(state, tmp)
                     os.replace(tmp, checkpoint)
@@ -297,6 +317,15 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                 if spec.get("assessment") == "common_diagonal":
                     deployment = evaluate(agent, cfg)
                     summary["joint_deployment"] = [dict(seed=r["seed"], episode_return=r["return"]) for r in deployment["episodes"]]
+            if collector is not None:
+                summary["collector_fits"] = collector_fits
+            if spec.get("validation"):
+                heldout = copy(cfg)
+                heldout.eval_seed = spec["validation"]["seed"]
+                heldout.eval_episodes = spec["validation"]["episodes"]
+                with diagonal_evaluator(agent.model, method == "latent_factor"):
+                    summary["validation"] = [dict(seed=r["seed"], episode_return=r["return"])
+                                             for r in evaluate(agent, heldout)["episodes"]]
             rt.write_json(out / "summary.json", summary)
             manifest.update(status="succeeded", ended=rt.now(), step=step)
         except BaseException as exc:
