@@ -121,3 +121,18 @@ python -m hdeirl.noise_paths_report --replay runs/swing-cpu-paths-v1 --out runs/
 ```
 
 [CPU settings](swing_cpu_paths.json)
+
+## Final collector geometry
+
+Run `python -m hdeirl.collection_geometry` after the three-environment study.
+For each of the 18 trained collectors, compare the actually sampled Cholesky
+factor to independence. Gaussian KL, participation ratio and innovation
+Wasserstein distance use the eigenvalues of its correlation matrix. On the
+final collector's four most recent episodes, use the final actor at 60 stored
+states and 64 matched innovations to measure action displacement relative to
+the physical range. Two fresh independent draws provide the native action standard
+deviation on the same states. The coefficient producing a 0.125-nat cap is a
+geometric calculation. Its return is unevaluated.
+
+The independent follow-up estimates a candidate direction directly from
+actions and observed rewards. [Reward-weighted covariance](reward_copula.md)

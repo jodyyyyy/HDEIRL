@@ -83,3 +83,8 @@ Haarnoja 等的 Soft Actor-Critic 从回放进行离策略更新，并以熵正�
 策略。该工作是将行为采集与学习目标作为独立实验因素的背景。这里的在线采集器
 从既有 Actor 的动作位置变化估计相关矩阵，三环境收益由本项目另行检验。
 [ICML 原文](https://proceedings.mlr.press/v80/haarnoja18b.html)
+
+## 用真实奖励估计协方差方向
+
+Wierstra 等给出搜索分布的得分函数梯度，并推导高斯均值和协方差的更新。本项目只借用得分函数恒等式，在单位相关矩阵处估计非对角方向。Precup、Sutton 和 Singh 从行为与目标策略的似然比推导离策略估计。本文归档预热检验只改一个时点的动作分布，后续动作仍从原行为分布采样，相应的似然比只含该步。等谱随机方向对照、KL 限额和训练种子划分是本项目的实验设计。
+[Natural Evolution Strategies](https://jmlr.org/papers/v15/wierstra14a.html) · [Eligibility Traces for Off-Policy Policy Evaluation](https://papersdb.cs.ualberta.ca/~papersdb/uploaded_files/467/paper_PSS-00.pdf)
