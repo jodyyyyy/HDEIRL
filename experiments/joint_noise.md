@@ -89,3 +89,41 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.join
 
 Run the same command at the worker source revision to recover incomplete queues.
 Every finished task retains its own score and checkpoints under the shared run ID.
+
+## Frozen-policy strength selection
+
+The follow-up uses the original final checkpoints, their last eight training
+episodes, and the same strength grid in every task. Choose a scalar
+$\lambda\in\{0,0.25,0.5,1\}$ for each trained factor from the original actor
+objective with $R_\lambda=I+\lambda(R-I)$. On each of four fixed states per
+episode, draw 32 antithetic pairs and share the Gaussian innovations across
+strengths. Average the decoded online critic ensemble. The expected change in
+the joint entropy term is analytic. In the upstream actor's units the estimated
+gain is
+
+$$G(\lambda)=\mathbb E[(Q(s,a_\lambda)-Q(s,a_0))/S]
+                  +\frac{\alpha}{2D}\mathbb E[\log\det R_\lambda],$$
+
+where $S$ is the checkpoint's running Q scale. Keep a positive strength only
+when its average gain is positive on both chronological halves. Among eligible
+strengths choose the largest overall estimated gain, breaking ties toward a
+smaller strength. Otherwise deploy $\lambda=0$. All weights stay fixed. The
+critic needs only recorded training states to select the coefficient and is
+unused during deployment. The retrospective gate can change executed actions
+but cannot alter which transitions were used to train these checkpoints.
+
+On 12 previously unused simulator resets per task, execute the independent
+baseline, the factor-trained policy at zero, full and selected strength. Every
+arm shares the same reset and action-noise seeds on the same CPU. Report paired
+differences in original return units. Resample training seeds and evaluation
+resets as two crossed factors to obtain percentile intervals. Reused selections
+of zero or one reuse the corresponding rollout exactly. The short training
+screen and this fresh-reset validation answer different questions.
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.factor_gate --out runs/three-environment-factor-gate-v1
+```
+
+The frozen diagnostic verifies the source protocol, worker revision and
+checkpoint identity before evaluation. Each completed seed and environment can
+be recovered from its ledger after interruption. See [the strength protocol](factor_gate.json).

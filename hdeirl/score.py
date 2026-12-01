@@ -7,6 +7,7 @@ from pathlib import Path
 from statistics import mean, median, stdev
 import math
 
+import numpy as np
 from scipy.stats import t
 
 from . import runtime as rt
@@ -27,6 +28,18 @@ def paired(values):
                 for signs in itertools.product((-1, 1), repeat=n)) / 2**n
     return dict(differences=values, mean=delta, wins=sum(v > 0 for v in values),
                 sd=sd, ci95=[delta - width, delta + width], sign_flip_p=p)
+
+
+def crossed(values, spec):
+    """Resample training seeds and shared evaluation resets as two crossed factors."""
+    a = np.asarray(values, dtype=float)
+    n, k = a.shape
+    gen = np.random.default_rng(spec['bootstrap_seed'])
+    b = spec['bootstrap_replicates']
+    rows, cols = gen.integers(n, size=(b, n)), gen.integers(k, size=(b, k))
+    bootstrap = a[rows[:, :, None], cols[:, None, :]].mean((1, 2))
+    return dict(mean=float(a.mean()), crossed_ci95=np.quantile(bootstrap, [.025, .975]).tolist(),
+                paired_training=paired(a.mean(1).tolist()))
 
 
 def read(path):

@@ -1,0 +1,18 @@
+{
+  "name": "three-environment-factor-gate-v1",
+  "source": "runs/three-environment-joint-noise-v1",
+  "source_revision": "942fba88127aea79fcbafb996a99b1e33ee075c4",
+  "source_protocol": "779cc53d1f2e3c7d347af3cee800889826fb2b498615aea9d0819b38dea95cd2",
+  "environments": ["kuramoto", "sis", "swing"],
+  "strengths": [0.0, 0.25, 0.5, 1.0],
+  "recent_episodes": 8,
+  "observation_offsets": [15, 45, 80, 115],
+  "antithetic_pairs": 32,
+  "mc_seed": 620110,
+  "eval_seed": 621000,
+  "eval_episodes": 12,
+  "bootstrap_seed": 62301,
+  "bootstrap_replicates": 10000,
+  "source_wait_seconds": 7200,
+  "max_stage_attempts": 3
+}

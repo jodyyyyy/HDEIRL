@@ -1,9 +1,10 @@
 # Codex handoff — start HDEIRL
 
 For a project handoff, start with [the current status](docs/STATUS.md). The
-canonical checkout on the research host is `/media/hk/soft/wxd/HDEIRL`. Open
-`runs/policy-feedback-v2/REPORT.md` there for the conclusions, then read the
-linked decision ledgers and frozen policy. A completed ledger is ready for
+canonical checkout on the research host is `/media/hk/soft/wxd/HDEIRL`. For the task-independent noise question, open
+`runs/three-environment-joint-noise-v1/REPORT.md` there when the paired and
+holdout ledgers finish. Its companion ledger is `runs/three-environment-factor-gate-v1/state.json`.
+The earlier Kuramoto-specific controller study is in `runs/policy-feedback-v2/REPORT.md`. A completed ledger is ready for
 analysis. An interrupted ledger records its current stage, attempt and source
 revision. The [experiment manual](experiments/README.md) gives a fresh clone
 the dependency order for reproducing the study on a different host.

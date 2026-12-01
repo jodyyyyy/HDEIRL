@@ -64,3 +64,14 @@
 原始 warmup 的 5,000 步，各神经对照组使用相同的 eager FP32 和 batch 32。
 比较覆盖采集、TD 目标和 Actor 更新路径，归档的百万步结果单独标注训练种子。
 [整体策略对照协议](../experiments/feedback.md)
+
+## 2026-12-01 · 三个 E8 的原生入口
+
+复核上游 main 为 `97e1392baf658f6493ceb062458a64399b417708`。使用上游训练入口分别运行
+Kuramoto、SIS、Swing 三份 E8 配置，并用上游评估入口重新载入权重。前两者有
+50 个动作坐标，Swing 有 19 个。三者使用相同的对角高斯 Actor、评估随机数流、
+动作压缩和 E8 学习目标。运行标识为本机 `runs/20261201T035643Z-upstream-*-E8-s410-*/`。
+本项目的非干预测试核对原生训练权重和回报。三个任务的 GPU 恢复验证位于
+`runs/joint-noise-restore-v1/{kuramoto,sis,swing}/agreement.txt`，涵盖模型、优化器、
+回放、随机数和评估轨迹。任务配置继续由只读上游提供。
+[原生 E8 配置](https://github.com/jodyyyyy/NetCC-RL/tree/97e1392baf658f6493ceb062458a64399b417708/configs/ablation)

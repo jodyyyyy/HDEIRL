@@ -14,7 +14,7 @@ import torch
 from . import feedback_loop, runtime as rt
 from .feedback import GainSearch, PhaseFeature
 from .feedback_stages import cpu_config, episode, fixed, trial
-from .score import paired
+from .score import crossed, paired
 
 
 PROTOCOL = rt.ROOT / 'experiments/phase_reference.json'
@@ -91,18 +91,6 @@ def train(env, feat, spec, seed):
             snapshots.append(dict(step=(i + 1) * 150, gain=search.gain, elapsed=perf_counter() - start))
     return dict(snapshots=snapshots, history=search.history,
                 process_peak_host_MiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1024)
-
-
-def crossed(values, spec):
-    """Resample training seeds and shared evaluation resets as two crossed factors."""
-    a = np.asarray(values, dtype=float)
-    n, k = a.shape
-    gen = np.random.default_rng(spec['bootstrap_seed'])
-    b = spec['bootstrap_replicates']
-    rows, cols = gen.integers(n, size=(b, n)), gen.integers(k, size=(b, k))
-    bootstrap = a[rows[:, :, None], cols[:, None, :]].mean((1, 2))
-    return dict(mean=float(a.mean()), crossed_ci95=np.quantile(bootstrap, [.025, .975]).tolist(),
-                paired_training=paired(a.mean(1).tolist()))
 
 
 def compare_groups(spec, inputs, directory, env, cfg):

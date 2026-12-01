@@ -1,4 +1,6 @@
-# Reproducing the Kuramoto E8 screen
+# Reproducing the HDEIRL screens
+
+The [three-environment protocol](joint_noise.md) specifies the task-independent noise module, paired training comparison and fresh-reset evaluation. The older Kuramoto-only experiments are described below.
 
 Use Python 3.10 and the direct dependency versions in the pinned NetCC-RL
 `constraints.txt`. The measured local environment uses PyTorch 2.4.0 with CUDA

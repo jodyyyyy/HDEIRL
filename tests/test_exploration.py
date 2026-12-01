@@ -125,3 +125,25 @@ def test_latent_factor_marginals_density_entropy_and_gradients():
         transform.bias.fill_(1e3)
         extremes,det=transform(eps,logits)
         assert extremes.isfinite().all() and det.isfinite().all()
+
+
+def test_strength_interpolates_correlations_and_recovers_native_draws():
+    from hdeirl.exploration import LatentFactorNoise
+    from hdeirl.factor_gate import select_strength
+
+    factor = LatentFactorNoise(3, 4).double()
+    with torch.no_grad():
+        factor.bias.copy_(torch.tensor([0.8, -0.3, 0.2, -1.0]))
+    z, eye = torch.zeros(3, dtype=torch.double), torch.eye(4, dtype=torch.double)
+    full, _ = factor(eye, z)
+    for strength in (0.0, 0.25, 0.5, 1.0):
+        factor.strength = strength
+        draws, logdet = factor(eye, z)
+        covariance = (1 - strength) * eye + strength * (full.T @ full)
+        torch.testing.assert_close(draws.T @ draws, covariance)
+        torch.testing.assert_close(2 * logdet.squeeze(), torch.linalg.slogdet(covariance).logabsdet)
+        if strength == 0.0:
+            assert torch.equal(eye, draws)
+    assert select_strength({0.25: [2.0, 2.0], 1.0: [2.0, 2.0]}) == 0.25
+    assert select_strength({0.5: [4.0, 3.0], 1.0: [9.0, -1.0]}) == 0.5
+    assert select_strength({0.0: [0.0, 0.0], 1.0: [-3.0, 1.0]}) == 0.0

@@ -57,6 +57,7 @@ class LatentFactorNoise(nn.Module):
     def __init__(self, latent_dim, action_dim, initial_loading=0.35):
         super().__init__()
         self.limit = 0.8
+        self.strength = 1.0
         self.weight = nn.Parameter(torch.zeros(action_dim, latent_dim))
         self.bias = nn.Parameter(torch.full((action_dim,), math.atanh(initial_loading / self.limit)))
 
@@ -65,6 +66,12 @@ class LatentFactorNoise(nn.Module):
 
     def forward(self, eps, z):
         u = self.loadings(z)
+        if self.strength != 1.0:
+            u = math.sqrt(self.strength) * u
+        return self.transform(eps, u)
+
+    @staticmethod
+    def transform(eps, u):
         diagonal = 1 - u.square()
         scale = diagonal.sqrt()
         w = u / scale

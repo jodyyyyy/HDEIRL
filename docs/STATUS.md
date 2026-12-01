@@ -6,7 +6,7 @@
 
 ## 三环境联合噪声
 
-当前问题为在 Kuramoto、SIS、Swing 上使用相同的联合噪声模块。此前相位参照实验提供的是任务专用的均值控制对照。本轮 E8 的共享均值和尺度头沿用原实现，因子只读取已有隐状态。运行账本位于 `runs/three-environment-joint-noise-v1/state.json`，每个环境保留成对种子、共同评估分布和两种预算的独立证据。
+当前问题为在 Kuramoto、SIS、Swing 上使用相同的联合噪声模块。此前相位参照实验提供的是任务专用的均值控制对照。本轮 E8 的共享均值和尺度头沿用原实现，因子只读取已有隐状态。运行账本位于 `runs/three-environment-joint-noise-v1/state.json`，每个环境保留成对种子、共同评估分布和两种预算的独立证据。冻结模型的新初态评估账本为 `runs/three-environment-factor-gate-v1/state.json`，每个种子的文件记录了仅用训练回放选出的相关强度以及逐回合回报。
 [三环境协议与数学定义](../experiments/joint_noise.md)
 
 ## 自反馈实验交接
