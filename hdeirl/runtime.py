@@ -17,7 +17,14 @@ ROOT = Path(__file__).resolve().parents[1]
 UPSTREAM = ROOT / ".cache" / "NetCC-RL"
 REVISION = "97e1392baf658f6493ceb062458a64399b417708"
 CONFIG = UPSTREAM / "configs/ablation/kuramoto/E8.yaml"
+ENVIRONMENTS = ("kuramoto", "sis", "swing")
 RUNS = ROOT / "runs"
+
+
+def reference_config(environment="kuramoto", arm="E8"):
+    if environment not in ENVIRONMENTS or arm not in ("E8", "E0"):
+        raise ValueError("Unknown reference environment or ablation arm")
+    return CONFIG.parents[1] / environment / f"{arm}.yaml"
 
 
 def command(*args, cwd=ROOT):

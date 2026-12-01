@@ -14,16 +14,17 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--gpu", type=int, choices=range(4))
     parser.add_argument("--seed", type=int, default=0)
+    parser.add_argument("--environment", choices=rt.ENVIRONMENTS, default="kuramoto")
     args = parser.parse_args()
     rt.use_reference()
     with rt.device_slot(args.gpu) as hardware:
-        out = rt.new_run(f"upstream-E8-s{args.seed}")
+        out = rt.new_run(f"upstream-{args.environment}-E8-s{args.seed}")
         print(out, flush=True)
-        base = ["--config", str(rt.CONFIG), "--device", hardware["device"], "--seed", str(args.seed)]
+        base = ["--config", str(rt.reference_config(args.environment)), "--device", hardware["device"], "--seed", str(args.seed)]
         train = [sys.executable, "-m", "netcc_rl.train", *base, "--smoke", "--output", str(out / "train")]
         evaluate = [sys.executable, "-m", "netcc_rl.evaluate", *base, "--checkpoint",
                     str(out / "train/final.pt"), "--episodes", "1", "--output", str(out / "reload.json")]
-        info = rt.provenance(dict(arm="E8", task="kuramoto", seed=args.seed, profile="upstream-smoke",
+        info = rt.provenance(dict(arm="E8", task=args.environment, seed=args.seed, profile="upstream-smoke",
                                   steps=152, warmup=150, batch_size=8), hardware, [train, evaluate])
         info.update(status="running", directory=str(out))
         rt.write_json(out / "manifest.json", info)
