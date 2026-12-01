@@ -73,3 +73,23 @@ replicate every recorded evaluation return. The fixed-data equal-time comparison
 uses cumulative replay-run wall time on a common checkpoint grid. Environment
 collection time belongs to the separate online study.
 [Fixed-data protocol](swing_replay_paths.json)
+
+## Independent replication of the Swing collector
+
+The first Swing screen motivates an independent check for a benefit confined
+to a subset of training seeds. This is a discovery-informed follow-up. The
+replication selects Swing and freezes the same 0.25 shrinkage, episode window,
+learner, evaluation cadence, transition budget and paired ordering before
+running the new seeds. Use 12 new seeds (730–741), a separate tracking panel
+beginning at 661000 and 12 fresh validation resets beginning at 662000. The
+original three-environment screen retains its declared pass criteria. Judge
+the new Swing replication separately using its own paired equal-step and
+equal-time intervals, crossed held-out interval and the same 10% cost limit.
+The full seed differences and median describe possible concentration in a few
+seeds. A replication on one environment cannot establish cross-task benefit.
+
+```bash
+python -m hdeirl.collection_study --protocol experiments/swing_collection_replication.json --out runs/swing-collection-replication-v1 --cores 12 16 20
+```
+
+[Replication settings](swing_collection_replication.json)
