@@ -1,0 +1,12 @@
+{
+  "name": "swing-replay-paths-v1",
+  "source": "runs/three-environment-joint-noise-v1",
+  "source_revision": "942fba88127aea79fcbafb996a99b1e33ee075c4",
+  "source_protocol": "779cc53d1f2e3c7d347af3cee800889826fb2b498615aea9d0819b38dea95cd2",
+  "environment": "swing", "seeds": [610,611,612,613,614,615],
+  "methods": ["independent","latent_factor"],
+  "validation_seed": 641000, "validation_episodes": 12,
+  "bootstrap_seed": 64431, "bootstrap_replicates": 10000,
+  "checkpoint_steps": [5400,6000,6300],
+  "max_wait_seconds": 7200, "seed_timeout_seconds": 1600
+}

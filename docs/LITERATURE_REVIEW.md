@@ -77,3 +77,9 @@ Lattice 在肌骨控制中通过潜在空间噪声形成协同动作，并研究
 控制每个执行器的边缘分布，逐时间步重采样，单独测试空间相关结构。两者共享
 跨维噪声的动机，任务与评估变量不同。
 [作者论文](https://arxiv.org/abs/2305.20065) · [本项目的数学协议](../experiments/joint_noise.md)
+
+
+Haarnoja 等的 Soft Actor-Critic 从回放进行离策略更新，并以熵正则化学习随机
+策略。该工作是将行为采集与学习目标作为独立实验因素的背景。这里的在线采集器
+从既有 Actor 的动作位置变化估计相关矩阵，三环境收益由本项目另行检验。
+[ICML 原文](https://proceedings.mlr.press/v80/haarnoja18b.html)

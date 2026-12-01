@@ -56,3 +56,20 @@ Choose available physical CPU cores on the executing host. Reuse the same cores
 and source revision for a resumption. Each training arm writes episode-boundary
 checkpoints and a per-attempt log. The frozen online settings are in
 [collection_only.json](collection_only.json).
+
+Run the fixed-data experiment from the new study's source with access to the
+original Swing checkpoints and their hashes in the preceding study's HANDOFF
+file. A checkout on another host can regenerate the original evidence first.
+The eligible device list is admission-checked. All four cells for each seed
+share one physical card.
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.replay_paths --gpus 0 1 2 3
+```
+
+The worker saves learner state, both optimizers, evaluation trace, random
+streams and elapsed time. On the two original cells each seed also has to
+replicate every recorded evaluation return. The fixed-data equal-time comparison
+uses cumulative replay-run wall time on a common checkpoint grid. Environment
+collection time belongs to the separate online study.
+[Fixed-data protocol](swing_replay_paths.json)
