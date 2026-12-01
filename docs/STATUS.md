@@ -6,8 +6,14 @@
 
 ## 三环境联合噪声
 
-当前问题为在 Kuramoto、SIS、Swing 上使用相同的联合噪声模块。此前相位参照实验提供的是任务专用的均值控制对照。本轮 E8 的共享均值和尺度头沿用原实现，因子只读取已有隐状态。运行账本位于 `runs/three-environment-joint-noise-v1/state.json`，每个环境保留成对种子、共同评估分布和两种预算的独立证据。冻结模型的新初态评估账本为 `runs/three-environment-factor-gate-v1/state.json`，每个种子的文件记录了仅用训练回放选出的相关强度以及逐回合回报。
-[三环境协议与数学定义](../experiments/joint_noise.md)
+Kuramoto、SIS 和 Swing 的成对训练、冻结策略强度检验、原生 critic 方向检验均已完成。三轮所用的源提交依次为 `942fba8`、`6f8f4e3`、`55b4ede`。对于跨任务噪声问题，从本机 `/media/hk/soft/wxd/HDEIRL/runs/three-environment-joint-noise-v1/REPORT.md` 开始。该报告含训练、同一权重开关噪声、价值方向、访问距离、两种墙钟口径与阶段决策。相邻的 `HANDOFF.json` 保存逐运行权重、证据及报告的 SHA-256。
+
+- `runs/three-environment-joint-noise-v1/` 保存训练队列、逐回合评估、每对种子的设备和超时续训记录。一项 Swing 对照在空闲设备上重测，原测量和转移账本均已保留。
+- `runs/three-environment-factor-gate-v1/` 保存冻结联合训练策略的三环境逐种子评估和强度决策。
+- `runs/three-environment-interaction-direction-v1/` 保存原生独立策略的 critic 相互作用方向、校准强度及另一组新初态的评估。
+
+同机接手可直接验证哈希和读取结论。GitHub 的 main 提供代码、锁定的上游版本和新主机复现步骤；研究回报、模型和原始日志按项目权限保存在本机。
+[统一协议与复现步骤](../experiments/joint_noise.md)
 
 ## 自反馈实验交接
 
@@ -18,7 +24,7 @@
 
 四份账本均已正常结束，GPU 队列已释放。后续对话可直接从本机报告与对应的
 逐回合数据接手。`runs/policy-feedback-v2/HANDOFF.json` 保存代码版本、各证据文件
-和可部署策略的 SHA-256。下一项可证伪的问题是，在只给观测和动作交互、不显式提供
+和可部署策略的 SHA-256。该相位参照研究留下的问题是，在只给观测和动作交互、不显式提供
 可控节点标签时，能否学到同样有效的参照。当前协议记录了已知执行器掩码条件。
 
 - `runs/policy-feedback-v2/` 包含首轮回报分解、冻结策略诊断、整回合探索、原生 E8

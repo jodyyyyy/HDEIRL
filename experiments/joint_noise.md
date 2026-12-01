@@ -83,12 +83,10 @@ Each environment needs positive lower paired 95% bounds at equal transitions
 gate requires every environment to pass. Higher-is-better returns stay in their
 native units. A miss provides no basis for promoting this candidate to E0.
 
-```bash
-OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.joint_screen --out runs/three-environment-joint-noise-v1 --gpus 1 2 3
-```
-
-Run the same command at the worker source revision to recover incomplete queues.
-Every finished task retains its own score and checkpoints under the shared run ID.
+The local study used devices 1 and 2 for Kuramoto and SIS, and devices 0 and 3
+for Swing. Each selected seed pair shares its physical device. A rerouted Swing
+control retains both original and replacement run directories; the assignment
+ledger records the reason and timing.
 
 ## Frozen-policy strength selection
 
@@ -162,3 +160,34 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.inte
 ```
 
 [Interaction-direction protocol](interaction_direction.json)
+
+## Reproduce or verify on another host
+
+After installing the pinned NetCC-RL checkout and dependencies as described in
+[the experiment manual](README.md), run training in its frozen source checkout.
+The commands below start in HDEIRL main and assume the prepared Python environment
+is active. Select idle physical cards from the authorized set at launch.
+
+```bash
+project_root=$(pwd -P)
+worker_dir="$project_root/.cache/joint-training-source"
+git worktree add --detach "$worker_dir" 942fba88127aea79fcbafb996a99b1e33ee075c4
+mkdir -p "$worker_dir/.cache" "$project_root/runs"
+ln -s "$project_root/.cache/NetCC-RL" "$worker_dir/.cache/NetCC-RL"
+ln -s "$project_root/runs" "$worker_dir/runs"
+export OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1
+(cd "$worker_dir" && python -m hdeirl.joint_screen --out "$project_root/runs/three-environment-joint-noise-v1" --gpus 1 2)
+python -m hdeirl.factor_gate
+python -m hdeirl.interaction_direction
+python -m hdeirl.joint_report
+```
+
+For an existing interrupted training queue, run
+`python -m hdeirl.recover_joint --worker-root "$worker_dir"` from main with the
+same Python environment. It can recover an idle-device admission refusal or a
+checkpointed timeout within the original launch limit. It checks physical
+availability before a retry, records discarded wall time, and leaves other
+failures visible. A completed training queue and both frozen-policy studies can
+be reanalyzed without training. The generated local report includes filenames
+and hashes in `runs/three-environment-joint-noise-v1/HANDOFF.json`. Historical
+per-attempt errors remain available in the preserved operational ledgers.
