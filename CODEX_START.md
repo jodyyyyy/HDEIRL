@@ -5,6 +5,10 @@ canonical checkout on the research host is `/media/hk/soft/wxd/HDEIRL`. For the 
 `runs/three-environment-joint-noise-v1/REPORT.md` there for the completed three-environment results. The adjacent `HANDOFF.json` indexes the evidence and checkpoints.
 The two frozen-policy ledgers are `runs/three-environment-factor-gate-v1/state.json` and
 `runs/three-environment-interaction-direction-v1/state.json`.
+The following causal follow-up has three durable ledgers under `runs/`: `swing-replay-paths-v1`,
+`three-environment-collection-only-v1`, and `swing-collection-replication-v1`.
+For their combined science and archived file hashes open `runs/noise-paths-v1/REPORT.md`
+and `HANDOFF.json` from that directory when complete.
 The earlier Kuramoto-specific controller study is in `runs/policy-feedback-v2/REPORT.md`. A completed ledger is ready for
 analysis. An interrupted ledger records its current stage, attempt and source
 revision. The [experiment manual](experiments/README.md) gives a fresh clone

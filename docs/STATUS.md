@@ -6,7 +6,7 @@
 
 ## 采集与学习路径
 
-下一轮将旧 Swing 训练轨迹和学习规则做二乘二交叉，并在三个环境的新种子上单独检验采集噪声。线上实验与轨迹交换的本机账本分别为 `runs/three-environment-collection-only-v1/state.json` 和 `runs/swing-replay-paths-v1/state.json`。保持原工作区的训练提交可按已存 CPU 核心配置续跑。研究协议包含输入信息、步数预算和预设判据。
+下一轮将旧 Swing 训练轨迹和学习规则做二乘二交叉，并在三个环境的新种子上单独检验采集噪声。线上实验与轨迹交换的本机账本分别为 `runs/three-environment-collection-only-v1/state.json` 和 `runs/swing-replay-paths-v1/state.json`。Swing 的独立复验使用单独的 `runs/swing-collection-replication-v1/state.json`，以 12 个新种子和新初态验证。联合报告和证据索引位于 `runs/noise-paths-v1/`。线上与复验使用 `ce176ea` 工作代码，历史轨迹交换使用 `95faa57`。保持原工作区的训练提交可按已存 CPU 核心配置续跑。研究协议包含输入信息、步数预算和预设判据。
 [路径消融与新采集器](../experiments/noise_paths.md)
 
 ## 三环境联合噪声
