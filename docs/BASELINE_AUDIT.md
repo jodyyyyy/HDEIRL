@@ -58,3 +58,9 @@
 `train/summary.json` 中。默认峰值是 PyTorch 分配量。上游 v5 权重恢复服务于
 评估，HDEIRL 的独立断点还保存 Adam、回放、模拟器随机流和进度。
 [运行位置与复现入口](STATUS.md)
+
+2026-12-01 再次只读核对 NetCC-RL，本机检出和远端 `main` 都指向
+`97e1392baf658f6493ceb062458a64399b417708`，上游工作树干净。第二轮保留了
+原始 warmup 的 5,000 步，各神经对照组使用相同的 eager FP32 和 batch 32。
+比较覆盖采集、TD 目标和 Actor 更新路径，归档的百万步结果单独标注训练种子。
+[整体策略对照协议](../experiments/feedback.md)

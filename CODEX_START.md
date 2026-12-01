@@ -1,8 +1,12 @@
 # Codex handoff — start HDEIRL
 
-For an existing checkout, read [the current handoff](docs/STATUS.md) before
-using the original start-up sequence below. It records completed runs and the
-exact source revisions required to continue them.
+For a project handoff, start with [the current status](docs/STATUS.md). The
+canonical checkout on the research host is `/media/hk/soft/wxd/HDEIRL`. Open
+`runs/policy-feedback-v2/REPORT.md` there for the conclusions, then read the
+linked decision ledgers and frozen policy. A completed ledger is ready for
+analysis. An interrupted ledger records its current stage, attempt and source
+revision. The [experiment manual](experiments/README.md) gives a fresh clone
+the dependency order for reproducing the study on a different host.
 
 You are now taking over HDEIRL as its autonomous research lead and engineering lead.
 
@@ -10,7 +14,7 @@ Before acting, read:
 1. `AGENTS.md`
 2. `docs/RESEARCH_BRIEF.md`
 
-Then start WP0 and WP1 immediately.
+For a first setup with no prior audit, start WP0 and WP1.
 
 Your first tasks are to:
 - inspect `jodyyyyy/NetCC-RL` read-only and record the exact main commit SHA;

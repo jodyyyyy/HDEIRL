@@ -1,15 +1,20 @@
 # HDEIRL 交接
 
-更新于 2026-11-30。项目入口是 GitHub 的 `jodyyyyy/HDEIRL` 仓库及其
+更新于 2026-12-01。项目入口是 GitHub 的 `jodyyyyy/HDEIRL` 仓库及其
 `main` 分支。新对话先看本页、`AGENTS.md` 和研究任务书。相同主机上可以
 直接使用原工作区，跨主机可重新克隆代码和冻结的实验协议。
 
 ## 自反馈实验交接
 
-本机工作区为 `/media/hk/soft/wxd/HDEIRL`。在本机读取下列三个 `state.json`，
+本机工作区为 `/media/hk/soft/wxd/HDEIRL`。在本机读取下列各目录的 `state.json`，
 其 `history` 记录每次决策、所用提交、支持证据和分支理由，`attempts` 保留失败及重启。
 若状态为 `succeeded` 且阶段为 `done`，可直接阅读对应证据。研究报告、实际策略参数、
 模型及原始回合数据保存在本机的 `runs/` 并随对话关闭保留。
+
+四份账本均已正常结束，GPU 队列已释放。后续对话可直接从本机报告与对应的
+逐回合数据接手。`runs/policy-feedback-v2/HANDOFF.json` 保存代码版本、各证据文件
+和可部署策略的 SHA-256。下一项可证伪的问题是，在只给观测和动作交互、不显式提供
+可控节点标签时，能否学到同样有效的参照。当前协议记录了已知执行器掩码条件。
 
 - `runs/policy-feedback-v2/` 包含首轮回报分解、冻结策略诊断、整回合探索、原生 E8
   与校准残差的确认实验及后续分支。GPU 队列的锁定代码是 `b20bf55`。查看
@@ -21,6 +26,13 @@
 - `runs/phase-transfer-v1/` 保存预先指定种子的冻结策略、新物理系统快照和原环境
   评估。代码 `3d4a2e8`。`policy.json` 与 `hdeirl.phase_transfer.evaluate_policy`
   可直接用于复测。完整汇总位于本机 `runs/policy-feedback-v2/REPORT.md`。
+- `runs/phase-gain-check-v1/` 在独立初态上交叉对照两种参照和固定、学习增益，
+  代码 `09a0b68`。最终评估回合与逐项归因位于 `gain_check/`。
+
+评分恢复修复在 `85bb683`。确认队列训练完成后遇到判断值 JSON 序列化错误。
+恢复过程复核原提交、配置散列和已完成清单，读取原运行记录继续分析。精确续训核验
+位于 `runs/feedback-gpu-restore-v2/agreement.txt` 和 `runs/feedback-runner-check-v2/`，
+短协议及可重复执行的命令见[恢复检查](../experiments/feedback.md#exact-restoration-check)。
 
 获得全新克隆时，按实验手册的依赖顺序从首轮开始重建。恢复中断的已有 GPU 队列时，
 使用其 `queue.json` 指定的源提交、设备和原有目录。各协议的开发种子及独立验证种子
