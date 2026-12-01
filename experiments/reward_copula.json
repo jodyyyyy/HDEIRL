@@ -1,0 +1,15 @@
+{
+  "name": "warmup-reward-copula-v1",
+  "environments": ["kuramoto","sis","swing"],
+  "fit_source": "runs/three-environment-joint-noise-v1",
+  "test_source": "runs/three-environment-collection-only-v1",
+  "fit_revision": "942fba88127aea79fcbafb996a99b1e33ee075c4",
+  "test_revision": "ce176ea80c39addb85121d3d0de5ee68593c6369",
+  "fit_seeds": [610,611,612,613,614,615],
+  "test_seeds": [710,711,712,713,714,715],
+  "warmup_complete_episodes": 33, "episode_steps": 150,
+  "return_horizon": 10, "discount": 0.95,
+  "joint_kl_limit": 0.125, "min_eigenvalue": 0.75, "max_eigenvalue": 1.75,
+  "sign_flip_seed": 685000, "min_empirical_ess_fraction": 0.50,
+  "bootstrap_seed": 686001, "bootstrap_replicates": 10000
+}
