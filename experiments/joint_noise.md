@@ -127,3 +127,38 @@ OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.fact
 The frozen diagnostic verifies the source protocol, worker revision and
 checkpoint identity before evaluation. Each completed seed and environment can
 be recovered from its ledger after interruption. See [the strength protocol](factor_gate.json).
+
+## A direction estimated from the native critic
+
+This independent follow-up uses only the original **independently trained** E8
+policy. It tests a limitation of the uniformly positive factor initialization
+with an explicit value-guided alternative. Let $F_s(e)=Q(s,a(e))/S$ include
+squashing, the native actor scales and the checkpoint Q scale. Estimate
+
+$$B=\operatorname{offdiag}\,\mathbb E_{s,e}[\nabla_e^2 F_s(e)]$$
+
+on 16 recorded states from four complete post-warmup episodes, with an
+antithetic pair per state. Average all decoded online critics. For a factor
+direction $u$ and $R_\lambda=I+\lambda(uu^\top-\mathrm{diag}(u^2))$, the
+fixed-state objective derivative at independence is $u^\top B u/2$.
+The entropy derivative is zero there. Take a leading eigenvector of the
+estimated $B$, rescale its largest absolute entry to 0.7, and use zero if
+there is no positive eigenvalue. This maximizes the *estimated* Rayleigh
+quotient on the fit states before rescaling. It can assign opposite signs
+without actuator metadata. Each environment uses exactly the same rule.
+
+Use four different, later replay episodes to choose strength with the same
+two-half objective check. The grid is 0, .01, .1, .5, 1. The primary outcome
+compares the selected strength with the native diagonal on 12 new paired resets
+starting at 631000. Full-strength is a diagnostic. The stored mean actor, scales
+and training transitions stay fixed. A derived critic direction predicts a
+local value change, while these fresh simulator returns measure deployment.
+For this follow-up a common benefit requires all three selected-strength
+crossed 95% lower bounds to exceed zero. The source learner and both CPU
+diagnostics may run concurrently on different completed checkpoints.
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.interaction_direction
+```
+
+[Interaction-direction protocol](interaction_direction.json)

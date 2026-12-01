@@ -1,0 +1,21 @@
+{
+  "name": "three-environment-interaction-direction-v1",
+  "source": "runs/three-environment-joint-noise-v1",
+  "source_revision": "942fba88127aea79fcbafb996a99b1e33ee075c4",
+  "source_protocol": "779cc53d1f2e3c7d347af3cee800889826fb2b498615aea9d0819b38dea95cd2",
+  "environments": ["kuramoto", "sis", "swing"],
+  "fit_episodes": 4,
+  "recent_episodes": 4,
+  "observation_offsets": [15, 45, 80, 115],
+  "max_loading": 0.7,
+  "curvature_seed": 632233,
+  "strengths": [0.0, 0.01, 0.1, 0.5, 1.0],
+  "antithetic_pairs": 64,
+  "mc_seed": 632400,
+  "eval_seed": 631000,
+  "eval_episodes": 12,
+  "bootstrap_seed": 63301,
+  "bootstrap_replicates": 10000,
+  "source_wait_seconds": 7200,
+  "max_attempts": 3
+}
