@@ -4,6 +4,11 @@
 `main` 分支。新对话先看本页、`AGENTS.md` 和研究任务书。相同主机上可以
 直接使用原工作区，跨主机可重新克隆代码和冻结的实验协议。
 
+## 三环境联合噪声
+
+当前问题为在 Kuramoto、SIS、Swing 上使用相同的联合噪声模块。此前相位参照实验提供的是任务专用的均值控制对照。本轮 E8 的共享均值和尺度头沿用原实现，因子只读取已有隐状态。运行账本位于 `runs/three-environment-joint-noise-v1/state.json`，每个环境保留成对种子、共同评估分布和两种预算的独立证据。
+[三环境协议与数学定义](../experiments/joint_noise.md)
+
 ## 自反馈实验交接
 
 本机工作区为 `/media/hk/soft/wxd/HDEIRL`。在本机读取下列各目录的 `state.json`，

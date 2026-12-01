@@ -1,0 +1,19 @@
+{
+  "name": "three-environment-joint-noise-v1",
+  "environments": ["kuramoto", "sis", "swing"],
+  "arm": "E8",
+  "methods": ["independent", "latent_factor"],
+  "seeds": [610, 611, 612, 613, 614, 615],
+  "assessment": "common_diagonal",
+  "pair_seeds_on_devices": true,
+  "steps": 6300,
+  "warmup": 5000,
+  "batch_size": 32,
+  "checkpoint_every": 900,
+  "eval_seed": 611000,
+  "eval_episodes": 6,
+  "eval_every": 150,
+  "evaluation_steps": [4950, 5100, 5400, 5700, 5850, 6000, 6150, 6300],
+  "time_limit_seconds": 600,
+  "max_slowdown": 0.10
+}

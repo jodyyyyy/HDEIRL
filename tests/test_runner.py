@@ -30,7 +30,8 @@ def test_failed_queue_stops_and_limits_retries(tmp_path, monkeypatch):
     assert [len(j["attempts"]) for j in state["jobs"]] == [2, 0]
 
 
-def test_unmodified_policy_matches_upstream_training(tmp_path, monkeypatch):
+@pytest.mark.parametrize("environment", rt.ENVIRONMENTS)
+def test_unmodified_policy_matches_upstream_training(tmp_path, monkeypatch, environment):
     rt.use_reference()
     from netcc_rl.algorithms.proposed import NetCCAgent
     from netcc_rl.algorithms.proposed.config import load_config
@@ -39,9 +40,9 @@ def test_unmodified_policy_matches_upstream_training(tmp_path, monkeypatch):
 
     monkeypatch.setenv("CUDA_VISIBLE_DEVICES", "")
     spec = screen.read_protocol(screen.PROTOCOL)
-    spec.update(steps=300, warmup=297, batch_size=8, eval_episodes=1)
+    spec.update(environment=environment, steps=300, warmup=297, batch_size=8, eval_episodes=1)
     ref = tmp_path / "upstream"
-    cfg = load_config(rt.CONFIG, ["device=cpu", "compile=false", "learner_cuda_graphs=false",
+    cfg = load_config(rt.reference_config(environment), ["device=cpu", "compile=false", "learner_cuda_graphs=false",
                                   "steps=300", "warmup_steps=297", "batch_size=8", "seed=17",
                                   "eval_freq=150", "eval_episodes=1", "torch_threads=1", f"work_dir={ref}"])
     set_seed(17, 1)
@@ -62,3 +63,12 @@ def test_unmodified_policy_matches_upstream_training(tmp_path, monkeypatch):
     experiment = torch.load(out / "last.pt", weights_only=False)["training"]["model"]
     from hdeirl.verify import exact
     exact(upstream, experiment)
+
+
+def test_parallel_seed_pairs_keep_both_arms_on_the_same_card():
+    spec = dict(methods=['independent', 'latent_factor'], seeds=[8, 9, 10, 11], pair_seeds_on_devices=True)
+    jobs = queue.make_jobs(spec, [1, 2, 3])
+    for i, seed in enumerate(spec['seeds']):
+        pair = [j for j in jobs if j['seed'] == seed]
+        assert [j['gpu'] for j in pair] == [1 + i % 3] * 2
+        assert pair[0]['method'] == spec['methods'][i % 2]

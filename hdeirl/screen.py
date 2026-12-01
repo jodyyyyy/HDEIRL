@@ -1,4 +1,4 @@
-"""Bounded, resumable eager E8 experiment on the frozen Kuramoto simulator."""
+"""Bounded, resumable eager actor experiments on the three pinned benchmarks."""
 
 import argparse
 import contextlib
@@ -16,12 +16,18 @@ from . import runtime as rt
 
 
 PROTOCOL = rt.ROOT / "experiments/screen.json"
-METHODS = ("independent", "pairs", "phase", "qflow", "feedback_shared", "feedback_iid")
+METHODS = ("independent", "pairs", "phase", "qflow", "feedback_shared", "feedback_iid", "latent_factor")
 EPISODE = 150
 
 
 def read_protocol(path):
     spec = json.loads(Path(path).read_text())
+    environment = spec.get("environment", "kuramoto")
+    rt.reference_config(environment, spec["arm"])
+    if environment != "kuramoto" and set(spec["methods"]) - {"independent", "latent_factor"}:
+        raise ValueError("The cross-environment screen supports native and latent-factor sampling")
+    if spec.get("assessment", "deployed") not in ("deployed", "common_diagonal"):
+        raise ValueError("Unknown evaluation distribution")
     if spec["arm"] not in ("E8", "E0") or any(spec[k] <= 0 or spec[k] % EPISODE
                                               for k in ("steps", "checkpoint_every")):
         raise ValueError("Use E8 or E0 and positive whole-episode training/checkpoint budgets")
@@ -45,11 +51,15 @@ def read_protocol(path):
 
 def capture_rng(env, agent, torch, np):
     raw = env.unwrapped
-    return dict(python=random.getstate(), numpy=np.random.get_state(), torch=torch.get_rng_state(),
-                cuda=torch.cuda.get_rng_state() if agent.device.type == "cuda" else None,
-                evaluation=agent.eval_generator.get_state(), simulator=raw.backend.torch_generator.get_state(),
-                physics_python=raw.backend.py_random.getstate(), gym=raw.np_random.bit_generator.state,
-                actions=raw.action_space.np_random.bit_generator.state)
+    state = dict(python=random.getstate(), numpy=np.random.get_state(), torch=torch.get_rng_state(),
+                 cuda=torch.cuda.get_rng_state() if agent.device.type == "cuda" else None,
+                 evaluation=agent.eval_generator.get_state(), gym=raw.np_random.bit_generator.state,
+                 actions=raw.action_space.np_random.bit_generator.state)
+    if hasattr(raw, "sim"):
+        state["graph"] = {k: getattr(raw.sim, k).clone() for k in ("state", "elapsed", "reset_keys", "reset_counter")}
+    else:
+        state.update(simulator=raw.backend.torch_generator.get_state(), physics_python=raw.backend.py_random.getstate())
+    return state
 
 
 def restore_rng(state, env, agent, torch, np):
@@ -60,8 +70,12 @@ def restore_rng(state, env, agent, torch, np):
     if state["cuda"] is not None:
         torch.cuda.set_rng_state(state["cuda"])
     agent.eval_generator.set_state(state["evaluation"])
-    raw.backend.torch_generator.set_state(state["simulator"])
-    raw.backend.py_random.setstate(state["physics_python"])
+    if "graph" in state:
+        for key, value in state["graph"].items():
+            getattr(raw.sim, key).copy_(value)
+    else:
+        raw.backend.torch_generator.set_state(state["simulator"])
+        raw.backend.py_random.setstate(state["physics_python"])
     raw.np_random.bit_generator.state = state["gym"]
     raw.action_space.np_random.bit_generator.state = state["actions"]
 
@@ -105,6 +119,19 @@ def restore_training(agent, state):
         agent.gradient_updates = state["gradient_updates"]
 
 
+@contextlib.contextmanager
+def diagonal_evaluator(model, enabled):
+    if not enabled:
+        yield
+        return
+    joint_policy = model.pi
+    model.pi = type(model).pi.__get__(model)
+    try:
+        yield
+    finally:
+        model.pi = joint_policy
+
+
 def execute(out, spec, method, seed, hardware, resume, stop_after):
     import numpy as np
     import torch
@@ -113,7 +140,7 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
     from netcc_rl.algorithms.proposed.replay.buffer import Buffer
     from netcc_rl.algorithms.proposed.runner import set_seed, record, evaluate
     from netcc_rl.environments import make_env
-    from .exploration import attach_noise
+    from .exploration import attach_noise, factor_diagnostics
     from .transport import TransportAgent
 
     device = hardware["device"]
@@ -122,7 +149,7 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                 f"warmup_steps={spec['warmup']}", f"batch_size={spec['batch_size']}",
                 f"eval_episodes={spec['eval_episodes']}", f"eval_seed={spec['eval_seed']}",
                 "compile=false", "learner_cuda_graphs=false", "torch_threads=1"]
-    cfg = load_config(rt.CONFIG.with_name(f"{spec['arm']}.yaml"), settings)
+    cfg = load_config(rt.reference_config(spec.get("environment", "kuramoto"), spec["arm"]), settings)
     set_seed(seed, 1)
     torch.use_deterministic_algorithms(True)
     manifest = rt.provenance(config, hardware, [sys.executable, "-m", "hdeirl.screen", *sys.argv[1:]])
@@ -137,7 +164,7 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             raise ValueError("The runner requires the pinned episode and update cadence")
         agent = TransportAgent(cfg, spec["transport"]) if method == "qflow" else NetCCAgent(cfg)
         calibration = None
-        if method in ("pairs", "phase"):
+        if method in ("pairs", "phase", "latent_factor"):
             attach_noise(agent, method)
         if method.startswith("feedback_"):
             from .feedback import GainSearch, PhaseFeature, attach_feedback
@@ -186,7 +213,9 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             return elapsed + perf_counter() - start
 
         def assess():
-            result = evaluate(agent, cfg)
+            common = spec.get("assessment") == "common_diagonal" and method == "latent_factor"
+            with diagonal_evaluator(agent.model, common):
+                result = evaluate(agent, cfg)
             evaluations.append(dict(step=step, updates=updates, elapsed=wall(),
                                     episode_return=result["episode_return"],
                                     episodes=[{k: v for k, v in row.items() if k != "act_latency_ms"}
@@ -212,9 +241,10 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                     rows.append(record(obs, act, reward, info["terminated"], action_dim=cfg.action_dim))
                     if done != (i + 1 == EPISODE) or bool(info["terminated"]):
                         raise RuntimeError("Unexpected simulator episode boundary")
-                    order.append(info["order_parameter"])
+                    if "order_parameter" in info:
+                        order.append(info["order_parameter"])
+                        reached |= info.get("first_sync_threshold_step") is not None
                     saturated += int((act.abs() >= 0.99).sum())
-                    reached |= info["first_sync_threshold_step"] is not None
                     total += float(reward)
                     if done:
                         episode = torch.cat(rows)
@@ -230,9 +260,10 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                 if calibrating:
                     calibration.finish(episode_index, total)
                     agent.model._pi.feedback_gain.fill_(calibration.gain)
-                collection.append(dict(step=step, episode_return=total, mean_order=float(np.mean(order)),
-                                       order_min=min(order), order_max=max(order), reached_sync=reached,
-                                       saturation=saturated / (EPISODE * cfg.action_dim)))
+                collected = dict(step=step, episode_return=total, saturation=saturated / (EPISODE * cfg.action_dim))
+                if order:
+                    collected.update(mean_order=float(np.mean(order)), order_min=min(order), order_max=max(order), reached_sync=reached)
+                collection.append(collected)
                 if step in eval_steps:
                     assess()
                 if step % spec["checkpoint_every"] == 0 or step in (stop_after, spec["steps"]):
@@ -260,6 +291,12 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                            evaluations=evaluations, collection=collection)
             if calibration is not None:
                 summary["calibration"] = calibration.state_dict()
+            if method == "latent_factor":
+                obs = torch.cat([ep["obs"][::15] for ep in episodes[-3:]]).to(agent.device)
+                summary["noise_diagnostics"] = factor_diagnostics(agent.model, obs, spec["eval_seed"])
+                if spec.get("assessment") == "common_diagonal":
+                    deployment = evaluate(agent, cfg)
+                    summary["joint_deployment"] = [dict(seed=r["seed"], episode_return=r["return"]) for r in deployment["episodes"]]
             rt.write_json(out / "summary.json", summary)
             manifest.update(status="succeeded", ended=rt.now(), step=step)
         except BaseException as exc:

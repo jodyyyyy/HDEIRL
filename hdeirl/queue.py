@@ -23,8 +23,9 @@ def make_jobs(spec, devices):
     for i, seed in enumerate(spec["seeds"]):
         for j in range(len(methods)):
             method = methods[(i + j) % len(methods)]
+            slot = i if spec.get("pair_seeds_on_devices") else j
             jobs.append(dict(id=f"s{seed}-{method}", seed=seed, method=method,
-                             gpu=devices[j % len(devices)], status="pending", attempts=[]))
+                             gpu=devices[slot % len(devices)], status="pending", attempts=[]))
     return jobs
 
 
@@ -101,10 +102,17 @@ def run(root, spec, devices, resume):
                     if rt.command("git", "rev-parse", "HEAD") != state["code"]:
                         raise RuntimeError("Source revision changed during the queue")
                     wave = []
+                    used = set()
                     for job in pending:
-                        if job["seed"] != pending[0]["seed"] or any(j["gpu"] == job["gpu"] for j in wave):
+                        if spec.get("pair_seeds_on_devices"):
+                            if job["gpu"] in used:
+                                continue
+                        elif job["seed"] != pending[0]["seed"] or job["gpu"] in used:
                             break
                         wave.append(job)
+                        used.add(job["gpu"])
+                        if len(used) == len(devices):
+                            break
                     launches = [plan_attempt(j, root, spec["time_limit_seconds"]) for j in wave]
                     rt.write_json(state_path, state)
                     futures = [pool.submit(invoke, *launch) for launch in launches]
@@ -118,7 +126,7 @@ def run(root, spec, devices, resume):
                     rt.write_json(state_path, state)
                     if any(j["status"] != "succeeded" for j in wave):
                         raise RuntimeError("A job failed. Inspect its launch log before resuming the queue.")
-                    pending = pending[len(wave):]
+                    pending = [j for j in pending if j["status"] != "succeeded"]
             state["status"] = "succeeded"
         except BaseException as exc:
             state.update(status="failed", error=repr(exc))

@@ -1,0 +1,91 @@
+# Joint Gaussian noise on the three E8 environments
+
+This experiment addresses the original HDEIRL question independently of the
+Kuramoto feedback controller. `latent_factor` receives the existing E8 actor
+latent `z` and learns one signed loading per action. It has no access to action
+labels, a graph, phases, uncontrolled nodes, dynamics, simulator internals,
+future observations or evaluation rewards. E8 itself receives its ordinary
+observations and actuator mapping in both arms. The same algorithm and numerical
+hyperparameters fit a separate policy in each task.
+
+## Distribution and learning rule
+
+For action dimension $D$, let $u=0.8\tanh(W\,\mathrm{stopgrad}(z)+b)$ and
+$R=\mathrm{diag}(1-u_i^2)+uu^\top$. Thus $R_{ii}=1$, $R_{ij}=u_i u_j$
+for distinct indices, and $\lambda_{\min}(R)\ge0.36$. At fixed actor outputs,
+all univariate Gaussian and squashed action distributions are preserved. The
+module can express positive or negative pairwise correlations consistent with
+one factor. At $u=0$ it recovers independent noise. We initialize $W=0$ and
+$u_i=0.35$ for every actuator. This gives an identical starting correlation of
+0.1225 in each task, enables a nonzero learning signal, and consumes no extra
+random initializations. The trainable parameter count is $D(\dim(z)+1)$.
+
+One equivalent construction is $\eta_i=\sqrt{1-u_i^2}\,\epsilon_i+u_i\xi$,
+where all innovations are independent standard Gaussians. The implementation
+uses exactly $D$ draws to match the native stochastic inputs. Set
+$d_i=1-u_i^2$, $w_i=u_i/\sqrt{d_i}$, then
+
+$$\eta=\mathrm{diag}(\sqrt d)\left[\epsilon+
+ w\frac{w^\top\epsilon}{1+\sqrt{1+\|w\|^2}}\right],\qquad
+\log |\det T|=\tfrac12\left(\sum_i\log d_i+\log(1+\|w\|^2)\right).$$
+
+Sample the original squashed/affine action using $\mu+\sigma\odot\eta$.
+The reference squashing and scale Jacobians and the exact factor correction
+enter the E8 entropy. The factor is fitted through the original scaled-Q and
+joint entropy objective. Collection, TD target and actor update use the same
+learned policy. The original mean and scale heads train as usual, with identical
+architecture and initialization in the two arms. The covariance transform uses
+linear time and storage in $D$ given the loadings, in addition to one latent
+linear projection. `rms_offdiagonal` is measured on spaced observations from
+the last three collected episodes.
+
+## When can correlation help?
+
+For one fixed state, let $F(x)=Q(s,a(x))$ include the original mean, scales,
+squash and action bounds. Along $R_t=I+t(R-I)$, differentiating the Gaussian
+expectation in its off-diagonal covariances gives, for sufficiently regular $F$,
+
+$$\mathbb E_R F-\mathbb E_I F=\sum_{i<j}R_{ij}
+\int_0^1\mathbb E_{R_t}[\partial_{ij}F]dt.$$
+
+This is an application of Price's theorem. Interactions can have different signs
+across states and tasks. An additive $F$ has zero difference. At matched
+marginals the exact change in joint action entropy is $\tfrac12\log\det R\le0$,
+since expectations of all univariate squash Jacobians agree. A correlation
+therefore needs sufficient action interaction to improve a fixed-state
+entropy-regularized objective. Trajectory exploration and improving a trained
+policy still require independent experiments.
+[General statement of Price's theorem](https://link.springer.com/article/10.1007/s10959-020-01017-w)
+
+## Paired screening protocol
+
+`joint_noise.json` fixes the three upstream E8 tasks, six training seeds, six
+shared held-out resets per task, native 5,000-step warmup, 6,300 real transitions
+and 1,301 learner updates per training run. The two arms use eager FP32 and batch
+32. The short learning window defines a screen. The frozen topology, reward and
+reset law are those shipped by NetCC-RL. Each training seed's two arms share one idle physical card and alternate
+launch order across seeds. Three seed pairs can run in parallel in each task. Each job has a
+600-second timeout. A failed queue stops new dispatch for its environment.
+
+The **primary** evaluation uses the learned marginal heads and independent
+innovations for both arms, including at initialization. This controls for changing
+test-time randomness. Correlation is active during collection and learner updates.
+The **secondary** final evaluation deploys the learned joint distribution. Each
+paired run must match its native initial evaluation and every complete random
+warmup episode. Compare the final return and the latest complete evaluation at
+the shorter wall-clock deadline for that seed. The timed path includes specified
+evaluations and preceding checkpoints. Final secondary deployment and diagnostics
+are outside the timed window. We retain per-seed outcomes, throughput, peak
+allocated CUDA memory, host RSS and cutoff steps.
+
+Each environment needs positive lower paired 95% bounds at equal transitions
+**and** equal time, plus a median paired slowdown at most 10%. The cross-task
+gate requires every environment to pass. Higher-is-better returns stay in their
+native units. A miss provides no basis for promoting this candidate to E0.
+
+```bash
+OMP_NUM_THREADS=1 MKL_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.joint_screen --out runs/three-environment-joint-noise-v1 --gpus 1 2 3
+```
+
+Run the same command at the worker source revision to recover incomplete queues.
+Every finished task retains its own score and checkpoints under the shared run ID.
