@@ -17,7 +17,7 @@ from . import runtime as rt
 
 
 PROTOCOL = rt.ROOT / "experiments/screen.json"
-METHODS = ("independent", "pairs", "phase", "qflow", "feedback_shared", "feedback_iid", "latent_factor", "replay_collection")
+METHODS = ("independent", "pairs", "phase", "qflow", "feedback_shared", "feedback_iid", "latent_factor", "replay_collection", "wm_curiosity")
 EPISODE = 150
 
 
@@ -25,7 +25,7 @@ def read_protocol(path):
     spec = json.loads(Path(path).read_text())
     environment = spec.get("environment", "kuramoto")
     rt.reference_config(environment, spec["arm"])
-    if environment != "kuramoto" and set(spec["methods"]) - {"independent", "latent_factor", "replay_collection"}:
+    if environment != "kuramoto" and set(spec["methods"]) - {"independent", "latent_factor", "replay_collection", "wm_curiosity"}:
         raise ValueError("The cross-environment screen supports native and latent-factor sampling")
     if spec.get("assessment", "deployed") not in ("deployed", "common_diagonal"):
         raise ValueError("Unknown evaluation distribution")
@@ -44,6 +44,13 @@ def read_protocol(path):
                 not c["observation_offsets"] or min(c["observation_offsets"]) < 0 or
                 max(c["observation_offsets"]) + c["lag"] > EPISODE):
             raise ValueError("Invalid replay window or correlation strength")
+    if "wm_curiosity" in spec["methods"]:
+        c = spec["curiosity"]
+        source_step = spec["continuation"]["step"]
+        if (source_step % EPISODE or not spec["warmup"] < source_step < spec["steps"]
+                or c["block"] <= 0 or EPISODE % c["block"] or not 1 <= c["horizon"] <= c["block"]
+                or not 0 < c["coordinate_cap"] < 1 or not 0 < c["norm_cap"] < 1):
+            raise ValueError("Invalid curiosity continuation, update block or Gaussian bounds")
     if "qflow" in spec["methods"]:
         tr = spec["transport"]
         if min(tr[k] for k in ("gradient_steps", "euler_steps", "every_updates", "batch", "step_size")) <= 0:
@@ -179,16 +186,22 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             attach_feedback(agent, fb)
             calibration = GainSearch(fb, method.removeprefix("feedback_"), seed,
                                      PhaseFeature.from_config(cfg, fb["feature"]))
+        curiosity = None
         collector, collector_fits = None, []
         if method == "replay_collection":
             from .replay_collection import ReplayCollection
             collector = ReplayCollection(cfg.action_dim, spec["replay_collection"], agent.device)
+        if method == "wm_curiosity":
+            from .wm_curiosity import CuriosityNoise, save_optimizer
+            curiosity = CuriosityNoise(cfg.latent_dim,cfg.action_dim,spec["curiosity"],seed,agent.device)
         buffer = Buffer(cfg)
         episodes, evaluations, collection = [], [], []
         step = updates = 0
         elapsed = 0.0
         manifest_path = out / "manifest.json"
         checkpoint = out / "last.pt"
+        branch_step = spec.get("continuation",{}).get("step",0)
+        parent_updates = branch_step-spec["warmup"]+1 if branch_step else 0
         if resume:
             original = json.loads(manifest_path.read_text())
             if original["identity"] != identity or original["status"] == "succeeded":
@@ -204,6 +217,10 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             if collector is not None:
                 collector.load_state_dict(saved["collector"])
                 collector_fits = saved["collector_fits"]
+            if curiosity is not None:
+                from .wm_curiosity import restore_noise
+                restore_noise(curiosity,saved)
+                collector_fits = saved["collector_fits"]
             episodes, evaluations, collection = saved["episodes"], saved["evaluations"], saved["collection"]
             for rows in episodes:
                 buffer.add(rows)
@@ -212,6 +229,17 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             restore_rng(saved["rng"], env, agent, torch, np)
         elif manifest_path.exists() or checkpoint.exists():
             raise FileExistsError(f"Run already started: {out}")
+        elif branch_step:
+            from .wm_curiosity import parent_checkpoint
+            parent, manifest["parent"] = parent_checkpoint(spec,seed,device)
+            restore_training(agent,parent["training"])
+            episodes = parent["episodes"]
+            for episode in episodes:
+                buffer.add(episode)
+            env.reset(seed=seed)
+            restore_rng(parent["rng"],env,agent,torch,np)
+            step, updates = parent["step"], parent["updates"]
+            del parent
         manifest.update(identity=identity, status="running", run_id=out.name,
                         resolved_config_sha256=rt.digest(vars(cfg)))
         rt.write_json(manifest_path, manifest)
@@ -236,6 +264,8 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                                               for row in result["episodes"]]))
 
         try:
+            if curiosity is not None and not resume:
+                curiosity.calibrate(agent,episodes)
             if not evaluations:
                 assess()
             while step < spec["steps"]:
@@ -250,12 +280,18 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                         if step == spec["warmup"] or i == 0:
                             collector_fits.append(collector.refresh(agent, episodes, step))
                         act = collector.act(agent, obs)
+                    elif curiosity is not None:
+                        act, curiosity_draw = curiosity.draw(agent,obs)
                     elif calibrating:
                         act = calibration.act(obs, i)
                     else:
                         act = env.rand_act() if step < spec["warmup"] else agent.act(obs)
                     obs, reward, done, info = env.step(act)
                     step += 1
+                    if curiosity is not None:
+                        fitted = curiosity.observe(agent,curiosity_draw,obs,step)
+                        if fitted is not None:
+                            collector_fits.append(fitted)
                     rows.append(record(obs, act, reward, info["terminated"], action_dim=cfg.action_dim))
                     if done != (i + 1 == EPISODE) or bool(info["terminated"]):
                         raise RuntimeError("Unexpected simulator episode boundary")
@@ -292,6 +328,9 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                         state["calibration"] = calibration.state_dict()
                     if collector is not None:
                         state.update(collector=collector.state_dict(), collector_fits=collector_fits)
+                    if curiosity is not None:
+                        state.update(collector=curiosity.state_dict(),curiosity_optimizer=save_optimizer(curiosity),
+                                     collector_fits=collector_fits)
                     tmp = checkpoint.with_suffix(".tmp")
                     torch.save(state, tmp)
                     os.replace(tmp, checkpoint)
@@ -305,7 +344,7 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
             if updates != spec["steps"] - spec["warmup"] + 1:
                 raise RuntimeError("Learner update count differs from the E8 protocol")
             summary = dict(method=method, seed=seed, steps=step, updates=updates, wall_seconds=duration,
-                           steps_per_second=step / duration, updates_per_second=updates / duration,
+                           steps_per_second=(step-branch_step) / duration, updates_per_second=(updates-parent_updates) / duration,
                            peak_cuda_bytes=torch.cuda.max_memory_allocated() if device != "cpu" else 0,
                            peak_host_rss_KiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss,
                            evaluations=evaluations, collection=collection)
@@ -317,7 +356,10 @@ def execute(out, spec, method, seed, hardware, resume, stop_after):
                 if spec.get("assessment") == "common_diagonal":
                     deployment = evaluate(agent, cfg)
                     summary["joint_deployment"] = [dict(seed=r["seed"], episode_return=r["return"]) for r in deployment["episodes"]]
-            if collector is not None:
+            if branch_step:
+                summary.update(timed_transitions=step-branch_step,timed_updates=updates-parent_updates,
+                               parent=manifest["parent"])
+            if collector is not None or curiosity is not None:
                 summary["collector_fits"] = collector_fits
             if spec.get("validation"):
                 heldout = copy(cfg)

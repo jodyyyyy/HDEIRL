@@ -90,3 +90,7 @@ Kuramoto、SIS 和 Swing 的成对训练、冻结策略强度检验、原生 cri
 [方法与决策](DECISIONS.md) ·
 [实验手册](../experiments/README.md) ·
 [首轮代码](https://github.com/jodyyyyy/HDEIRL/commit/389df0bd37d930a489ec06ea04b3cf6f807bf1e7)
+
+## 预测误差驱动的联合噪声
+
+这一轮对三组原生 E8 模型分别进行独立噪声与 curiosity 噪声的配对续训。工作账本位于 `runs/three-environment-wm-curiosity-v1/state.json`，每个作业保留父权重 SHA、完整回放和新增噪声 Adam 状态。实验协议及判断标准见[预测误差驱动的联合协方差](../experiments/wm_curiosity.md)。

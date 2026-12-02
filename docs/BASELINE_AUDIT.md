@@ -75,3 +75,7 @@ Kuramoto、SIS、Swing 三份 E8 配置，并用上游评估入口重新载入�
 `runs/joint-noise-restore-v1/{kuramoto,sis,swing}/agreement.txt`，涵盖模型、优化器、
 回放、随机数和评估轨迹。任务配置继续由只读上游提供。
 [原生 E8 配置](https://github.com/jodyyyyy/NetCC-RL/tree/97e1392baf658f6493ceb062458a64399b417708/configs/ablation)
+
+## Curiosity 续训入口
+
+2026-12-02 再次只读核对上游 main 为 `97e1392baf658f6493ceb062458a64399b417708`。E8 的真实观测进入同一全局编码器，`WorldModel.next` 将隐状态与当前动作拼接后预测下一隐状态。原生多步一致性损失以真实后继观测的无梯度编码为目标。新采集器在单步真实转移完成后、当前 learner 更新前计算相同定义的残差。小型基线实测按父断点分叉续训与一次连续的原生训练可逐位对上模型、优化器、回放及随机状态。

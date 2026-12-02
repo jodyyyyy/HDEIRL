@@ -53,3 +53,15 @@ task return separately. Raw forecast error includes irreducible variation.
 This bounded study does not run a model ensemble.
 
 [Registered settings](wm_curiosity.json)
+
+```bash
+python -m hdeirl.collection_study --protocol experiments/wm_curiosity.json --out runs/three-environment-wm-curiosity-v1 --cores 3 12 19 1 2 15
+```
+
+The stored CPU parents are indexed by `runs/noise-paths-v1/HANDOFF.json`.
+For a fresh host reproduce those source checkpoints first. For interruption
+recovery, keep the same experiment directory, physical cores and source
+revision. Training throughput counts only transitions and updates after the
+branch. The state fork has a regression check against uninterrupted native
+training, and the curiosity head and its Adam state are restored exactly in a
+separate interrupted run.

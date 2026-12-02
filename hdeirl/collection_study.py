@@ -50,9 +50,13 @@ def summarize(directory, spec, cores):
         runs = {j["method"]: block / j["result"] for j in state["jobs"]}
         captures = [torch.load(runs[m] / "last.pt", map_location="cpu", weights_only=False)
                     for m in (base, candidate)]
-        warm = spec["warmup"] // 150
+        warm = spec.get("continuation",{}).get("step", spec["warmup"]) // 150
         exact(captures[0]["episodes"][:warm], captures[1]["episodes"][:warm], "random warmup")
         summaries = [queue.read(runs[m] / "summary.json") for m in (base, candidate)]
+        if "continuation" in spec:
+            if summaries[0]["parent"] != summaries[1]["parent"] or any(
+                    s["timed_updates"]!=spec["steps"]-spec["continuation"]["step"] for s in summaries):
+                raise ValueError("Mismatched parent or continuation budget")
         initial = [s["evaluations"][0]["episodes"] for s in summaries]
         exact(initial[0], initial[1], "initial evaluation")
         expected = range(spec["validation"]["seed"], spec["validation"]["seed"] + spec["validation"]["episodes"])
