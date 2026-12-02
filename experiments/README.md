@@ -127,3 +127,28 @@ pre-squash noise spectrum for the Gaussian arms and empirical within-state
 action correlations for all arms. It times serial policy calls and full learner
 updates in memory on one device. Its separate run directory records the source
 queue, hardware, timing budget and results.
+
+## Cross-task covariance decision
+
+The three-environment behavior-only screen and the independent Swing
+replication share a native E8 learner. The historical Swing factorial has
+an exact GPU condition and a separate CPU sensitivity condition. The frozen
+reward copula is evaluated first on disjoint stored warmups and then on real
+simulator branches using new resets. The [online and replay settings](noise_paths.md)
+and [reward direction protocol](reward_copula.md) record the dependency order.
+
+After the ledgers finish, generate the detailed fixed-data reports and the
+private cross-task decision from the study host.
+
+```bash
+python -m hdeirl.noise_paths_report
+python -m hdeirl.noise_paths_report --replay runs/swing-cpu-paths-v1 --out runs/noise-cpu-sensitivity-report-v1
+python -m hdeirl.noise_decision
+```
+
+The decision generator also computes a post-hoc linear interpolation of the
+two observed returns bracketing the common training-time deadline. The original
+last-completed-checkpoint comparison stays in its own column. The local
+`runs/noise-paths-v1/DECISION_DATA.zip` carries the concise report, evidence,
+per-reset direct comparisons and their SHA-256 index. Model payloads are
+indexed by the larger local handoff manifests.

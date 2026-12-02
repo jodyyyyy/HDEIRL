@@ -5,6 +5,7 @@ from concurrent.futures import ThreadPoolExecutor
 import contextlib
 import fcntl
 import os
+import platform
 from pathlib import Path
 import subprocess
 import sys
@@ -120,6 +121,17 @@ def launch(out,spec,seeds,core):
             subprocess.run(args,cwd=rt.ROOT,stdout=log,stderr=subprocess.STDOUT,check=True,timeout=spec["lane_wall_limit"])
 
 
+def runtime_info():
+    import scipy
+    import torch
+
+    cpu = next((line.split(":",1)[1].strip() for line in Path("/proc/cpuinfo").read_text().splitlines()
+                if line.startswith("model name")),platform.processor())
+    return dict(recorded=rt.now(),device="cpu",cpu_model=cpu,platform=platform.platform(),
+                python=sys.version.split()[0],executable=sys.executable,numpy=np.__version__,
+                scipy=scipy.__version__,torch=torch.__version__)
+
+
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("--protocol",type=Path,default=PROTOCOL)
@@ -156,6 +168,8 @@ def main():
         if len(state["attempts"])>=2:
             raise RuntimeError("Direct evaluation retry budget exhausted")
         rt.write_json(out/"protocol.json",spec)
+        if not (out/"runtime.json").exists():
+            rt.write_json(out/"runtime.json",runtime_info())
         state["attempts"].append(dict(started=rt.now(),command=[sys.executable,"-m","hdeirl.direct_copula",*sys.argv[1:]]))
         state.update(status="running")
         rt.write_json(path,state)

@@ -291,6 +291,8 @@ def schedule(root,spec,gpus):
         if len(state["attempts"])>=3:
             raise RuntimeError("Supervisory retry budget exhausted")
         rt.write_json(root/"protocol.json",spec)
+        if "error" in state and state["attempts"]:
+            state["attempts"][-1].setdefault("error",state.pop("error"))
         state["attempts"].append(dict(started=rt.now()))
         state.update(status="running",gpus=gpus)
         rt.write_json(path,state)
@@ -336,6 +338,7 @@ def schedule(root,spec,gpus):
             state.update(status="succeeded",active={})
         except BaseException as exc:
             state.update(status="failed",error=repr(exc))
+            state["attempts"][-1]["error"]=repr(exc)
             raise
         finally:
             # Finish already-started bounded children, preserving checkpoints on errors.

@@ -1,18 +1,19 @@
 # Codex handoff — start HDEIRL
 
-For a project handoff, start with [the current status](docs/STATUS.md). The
-canonical checkout on the research host is `/media/hk/soft/wxd/HDEIRL`. For the task-independent noise question, open
-`runs/three-environment-joint-noise-v1/REPORT.md` there for the completed three-environment results. The adjacent `HANDOFF.json` indexes the evidence and checkpoints.
-The two frozen-policy ledgers are `runs/three-environment-factor-gate-v1/state.json` and
-`runs/three-environment-interaction-direction-v1/state.json`.
-The following causal follow-up has three durable ledgers under `runs/`: `swing-replay-paths-v1`,
-`three-environment-collection-only-v1`, and `swing-collection-replication-v1`.
-For their combined science and archived file hashes open `runs/noise-paths-v1/REPORT.md`
-and `HANDOFF.json` from that directory when complete.
-The earlier Kuramoto-specific controller study is in `runs/policy-feedback-v2/REPORT.md`. A completed ledger is ready for
-analysis. An interrupted ledger records its current stage, attempt and source
-revision. The [experiment manual](experiments/README.md) gives a fresh clone
-the dependency order for reproducing the study on a different host.
+The project is [jodyyyyy/HDEIRL](https://github.com/jodyyyyy/HDEIRL) on `main`.
+The canonical checkout on the research host is `/media/hk/soft/wxd/HDEIRL`.
+Open `runs/noise-paths-v1/DECISION.md` there for the current three-environment
+decision. The adjacent `DECISION_INDEX.json` lists evidence hashes. A small
+portable `DECISION_DATA.zip` contains the numerical decision and associated
+evidence for a new conversation on another host. Weights and full replay
+remain in the research host's `runs` directory. The GitHub repository stores
+the engineering source, upstream pin and frozen protocols.
+
+[Current status](docs/STATUS.md) lists the worker revisions and study stages.
+The [experiment manual](experiments/README.md) gives commands for a fresh clone.
+The previous trained factor and critic diagnostics are in
+`runs/three-environment-joint-noise-v1/REPORT.md`. The earlier task-specific
+controller is in `runs/policy-feedback-v2/REPORT.md`.
 
 You are now taking over HDEIRL as its autonomous research lead and engineering lead.
 

@@ -1,13 +1,25 @@
 # HDEIRL 交接
 
-更新于 2026-12-01。项目入口是 GitHub 的 `jodyyyyy/HDEIRL` 仓库及其
+更新于 2026-12-02。项目入口是 GitHub 的 `jodyyyyy/HDEIRL` 仓库及其
 `main` 分支。新对话先看本页、`AGENTS.md` 和研究任务书。相同主机上可以
 直接使用原工作区，跨主机可重新克隆代码和冻结的实验协议。
 
-## 采集与学习路径
+## 三环境采集、学习规则与真实奖励方向
 
-下一轮将旧 Swing 训练轨迹和学习规则做二乘二交叉，并在三个环境的新种子上单独检验采集噪声。线上实验与轨迹交换的本机账本分别为 `runs/three-environment-collection-only-v1/state.json` 和 `runs/swing-replay-paths-v1/state.json`。Swing 的独立复验使用单独的 `runs/swing-collection-replication-v1/state.json`，以 12 个新种子和新初态验证。联合报告和证据索引位于 `runs/noise-paths-v1/`。线上与复验使用 `ce176ea` 工作代码，历史轨迹交换使用 `95faa57`。保持原工作区的训练提交可按已存 CPU 核心配置续跑。研究协议包含输入信息、步数预算和预设判据。
-[路径消融与新采集器](../experiments/noise_paths.md)
+当前数值决策位于本机 `/media/hk/soft/wxd/HDEIRL/runs/noise-paths-v1/DECISION.md`。
+相邻的 `DECISION_INDEX.json` 给出校验哈希，`DECISION_DATA.zip` 可用于跨主机交接。
+两份详细回放报告位于 `runs/noise-paths-v1/REPORT.md` 和
+`runs/noise-cpu-sensitivity-report-v1/REPORT.md`，各自的 `HANDOFF.json` 同时索引完整权重。
+
+- 三环境在线采集与 12 种子 Swing 独立复验的工作提交为 `ce176ea`，账本为
+  `runs/three-environment-collection-only-v1/` 和 `runs/swing-collection-replication-v1/`。
+- 原 GPU 固定回放工作提交为 `95faa57`，账本为 `runs/swing-replay-paths-v1/`。CPU 重训及其原生阳性对照使用 `ccc5355`，账本为 `runs/swing-cpu-paths-v1/`。
+- 随机预热的奖励方向协议先冻结在 `ddbf545`。归档估计和几何诊断工作提交为 `4e3b727`，
+  证据存于 `runs/warmup-reward-copula-v1/` 以及 `runs/collection-geometry-v1/`。
+- 直接模拟器对照协议为 `5d14c8c`，工作提交为 `fa1b4d7`。账本 `runs/warmup-reward-direct-v1/` 保存未见初态的逐次干预回报及真实转移数。
+- 新对话可从上述决策恢复背景，使用 `python -m hdeirl.noise_decision` 重建汇总。原 GPU 等待超时后按原配置恢复，成功状态及各组合的校验保留在账本中。
+
+[在线采集与固定回放](../experiments/noise_paths.md) · [奖励方向检验与直接确认](../experiments/reward_copula.md)
 
 ## 三环境联合噪声
 
