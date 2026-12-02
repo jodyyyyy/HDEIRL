@@ -65,3 +65,18 @@ revision. Training throughput counts only transitions and updates after the
 branch. The state fork has a regression check against uninterrupted native
 training, and the curiosity head and its Adam state are restored exactly in a
 separate interrupted run.
+
+### Same-encoder test of the learning value of the acquired data
+
+Before either arm completed the first task, register an additional mechanism
+diagnostic. Copy the parent dynamics predictor twice and freeze one common
+parent encoder. Fit each copy for 30 Adam updates on 64 samples drawn from
+the respective 1,500 new real transitions. Start from the same parameters,
+use the same minibatch indices, learning rate 0.0001, and the original
+one-step latent loss. Evaluate both on the identical new parent-policy panel.
+A positive log MSE ratio (native-data model / curiosity-data model) means
+the curiosity-collected data improved this common predictor more on that
+panel. This diagnostic does not affect either online arm or its promotion
+criterion. It avoids comparing errors across changing latent coordinates.
+
+[Probe settings](wm_curiosity_probe.json)

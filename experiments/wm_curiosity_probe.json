@@ -1,0 +1,5 @@
+{
+  "training_revision": "d877494c69fd027ad1f0b4a26ed7098899d985a9",
+  "residual_data_fit": {"updates": 30, "batch_size": 64, "lr": 0.0001, "seed": 708000},
+  "worker_timeout_seconds": 1200
+}
