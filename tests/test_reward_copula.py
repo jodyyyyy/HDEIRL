@@ -29,3 +29,24 @@ def test_zero_return_gives_unit_likelihood():
     weights, stats = density(covariance,z)
     np.testing.assert_array_equal(weights,np.ones(z.shape[:-1]))
     assert stats["empirical_ess"] == stats["analytic_ess"] == 1.
+
+
+def test_direct_identity_and_common_prefix():
+    from hdeirl.direct_copula import block, roots
+
+    class Env:
+        def reset(self, seed):
+            self.state=np.full(2, seed/100.)
+            self.count=0
+            return self.state.copy()
+
+        def step(self, action):
+            self.state+=action
+            self.count+=1
+            return self.state.copy(), self.state.prod(), self.count==15, {}
+
+    cfg=dict(action_seed=20,episode_steps=15,return_horizon=4,reset_seed=60,discount=.95)
+    direction=dict(covariance=np.eye(2),signs=[-1,1])
+    r=block(Env(),roots(direction),cfg,0)
+    assert r["returns"]["fitted"]==r["returns"]["independent"]==r["returns"]["shuffled"]
+    assert r["transitions"]==6*(r["offset"]+4)
