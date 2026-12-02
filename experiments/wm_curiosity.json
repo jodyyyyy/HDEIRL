@@ -1,0 +1,19 @@
+{
+  "name": "three-environment-wm-curiosity-v1",
+  "environments": ["swing","kuramoto","sis"], "arm": "E8",
+  "methods": ["independent","wm_curiosity"], "seeds": [710,711,712,713,714,715],
+  "continuation": {"source": "runs/three-environment-collection-only-v1",
+    "revision": "ce176ea80c39addb85121d3d0de5ee68593c6369", "step": 6300,
+    "index": "runs/noise-paths-v1/HANDOFF.json"},
+  "assessment": "common_diagonal", "steps": 7800, "warmup": 5000, "batch_size": 32,
+  "checkpoint_every": 300, "eval_seed": 701000, "eval_episodes": 4, "eval_every": 150,
+  "evaluation_steps": [6600,6900,7200,7500,7650,7800],
+  "validation": {"seed": 702000, "episodes": 12},
+  "curiosity": {"features": 8, "block": 30, "horizon": 5, "discount": 0.9, "learning_rate": 0.03,
+    "coordinate_cap": 0.5, "norm_cap": 0.95, "initial_raw": 0.32,
+    "kl_penalty": 0.02, "ema_rate": 0.1, "log_floor": 1e-8, "min_std": 0.15, "standardized_clip": 3.0,
+    "calibration_episodes": 4, "calibration_stride": 10, "projection_seed": 705000},
+  "probe": {"resets": 8, "gate_seed": 703000, "reference_seed": 704000, "sign_seed": 706000},
+  "time_limit_seconds": 1800, "max_slowdown": 0.10,
+  "bootstrap_seed": 707000, "bootstrap_replicates": 10000
+}

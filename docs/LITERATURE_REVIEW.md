@@ -88,3 +88,8 @@ Haarnoja 等的 Soft Actor-Critic 从回放进行离策略更新，并以熵正�
 
 Wierstra 等给出搜索分布的得分函数梯度，并推导高斯均值和协方差的更新。本项目只借用得分函数恒等式，在单位相关矩阵处估计非对角方向。Precup、Sutton 和 Singh 从行为与目标策略的似然比推导离策略估计。本文归档预热检验只改一个时点的动作分布，后续动作仍从原行为分布采样，相应的似然比只含该步。等谱随机方向对照、KL 限额和训练种子划分是本项目的实验设计。
 [Natural Evolution Strategies](https://jmlr.org/papers/v15/wierstra14a.html) · [Eligibility Traces for Off-Policy Policy Evaluation](https://papersdb.cs.ualberta.ca/~papersdb/uploaded_files/467/paper_PSS-00.pdf)
+
+## 用世界模型误差训练行为噪声
+
+Pathak 等在自监督特征空间用前向预测误差构造内在奖励。这里直接使用 E8 对真实下一隐状态的预测残差，梯度只更新采集噪声头。Pathak 等的后续工作用多个模型的预测分歧驱动探索，区分了随机转移带来的误差与模型知识不足。Plan2Explore 在潜在世界模型中为探索行为优化预测分歧。本轮注册的是单模型实际误差，三个目标分别由误差定向、共同数据上的模型误差和外在任务回报检验。
+[Curiosity-driven Exploration by Self-supervised Prediction](https://proceedings.mlr.press/v70/pathak17a.html) · [Self-Supervised Exploration via Disagreement](https://proceedings.mlr.press/v97/pathak19a.html) · [Planning to Explore via Self-Supervised World Models](https://proceedings.mlr.press/v119/sekar20a.html)
