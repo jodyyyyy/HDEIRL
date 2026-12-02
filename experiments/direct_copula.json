@@ -1,0 +1,12 @@
+{
+  "name": "warmup-reward-direct-v1",
+  "source": "runs/warmup-reward-copula-v1",
+  "source_revision": "4e3b727a674e908713a38539fdce2faa548e7328",
+  "environments": ["kuramoto","sis","swing"],
+  "fit_seeds": [610,611,612,613,614,615],
+  "reset_seed": 692000, "blocks": 24,
+  "action_seed": 693000, "episode_steps": 150,
+  "return_horizon": 10, "discount": 0.95, "arm": "E8",
+  "bootstrap_replicates": 10000, "bootstrap_seed": 694000,
+  "lane_wall_limit": 1100
+}

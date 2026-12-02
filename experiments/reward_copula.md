@@ -44,3 +44,28 @@ OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.reward_copula
 ```
 
 [Frozen settings](reward_copula.json)
+
+## Direct simulator validation
+
+This follow-up was designed after the archive screen because some importance
+weights concentrated in a small number of observations. Keep all 18 fitted
+covariances, sign-shuffled controls, horizon and discount unchanged. Evaluate
+them with no density weighting on 24 new common resets. Sample a time uniformly
+from the 141 eligible positions. Replay a common sequence of independent
+uniform actions through the public reset/step interface. Change only the action
+at the selected position, use nine common future actions, and record the ten
+discounted rewards. The interventions apply the symmetric square roots of
+identity, fitted R and sign-shuffled R to identical standard normal draws,
+then map through the normal CDF to the uniform action box. Average a plus/minus
+antithetic pair before resampling the six fitted directions and 24 shared
+reset/action blocks. Confirm equal state at the intervention for all six
+rollouts in a block. Matched randomization is solely an evaluation device.
+Direct effects apply to a single action under uniform continuation. The frozen
+archive gate and online E8 decision are preserved. The direct experiment
+requires real simulator evaluation transitions and zero training updates.
+
+```bash
+OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 python -m hdeirl.direct_copula --cores 0 1 2 3 4 5
+```
+
+[Direct settings](direct_copula.json)
